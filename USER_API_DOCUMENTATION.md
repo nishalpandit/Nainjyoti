@@ -1352,3 +1352,545 @@ response (if product not found, inactive, unapproved, vendor unapproved, or cate
 }
 ```
 
+---
+
+API for Customer Product Variants
+url: http://192.168.1.52:8000/api/user/products/60/variants/
+method: GET
+
+params:
+none
+
+response:
+{
+  "success": true,
+  "product_id": 60,
+  "product_name": "Cotton Casual Denim Shirt",
+  "total_variants": 2,
+  "available_colors": ["Black", "Blue"],
+  "available_sizes": ["L", "XL"],
+  "available_materials": ["Cotton"],
+  "variants": [
+    {
+      "id": 10,
+      "product_id": 60,
+      "title": "Midnight Blue / Large",
+      "color": "Blue",
+      "size": "L",
+      "material": "Cotton",
+      "sku": "SHIRT-001-L-BLU",
+      "price": 999.0,
+      "discount_price": 799.0,
+      "effective_price": 799.0,
+      "stock_quantity": 20,
+      "in_stock": true,
+      "image_url": "/media/products/variants/shirt-blue-large.jpg",
+      "is_active": true
+    }
+  ]
+}
+
+API for Customer Variant Detail
+url: http://192.168.1.52:8000/api/user/variants/10/
+method: GET
+
+params:
+none
+
+response:
+{
+  "success": true,
+  "variant": {
+    "id": 10,
+    "product_id": 60,
+    "title": "Midnight Blue / Large",
+    "color": "Blue",
+    "size": "L",
+    "material": "Cotton",
+    "sku": "SHIRT-001-L-BLU",
+    "price": 999.0,
+    "discount_price": 799.0,
+    "effective_price": 799.0,
+    "stock_quantity": 20,
+    "in_stock": true,
+    "image_url": "/media/products/variants/shirt-blue-large.jpg",
+    "is_active": true
+  }
+}
+
+API for Add to Wishlist
+url: http://192.168.1.52:8000/api/user/wishlist/add/
+method: POST
+
+headers:
+Authorization: Bearer <customer_token>
+Content-Type: application/json
+
+params:
+{
+  "product_id": 81,
+  "variant_id": 16
+}
+
+response:
+{
+  "success": true,
+  "message": "Product added to wishlist successfully.",
+  "already_exists": false,
+  "wishlist_item": {
+    "id": 1,
+    "product_id": 81,
+    "name": "Wireless Noise Cancelling Headphones",
+    "sku": "SKU-HEADPHONE-01",
+    "variant_id": 16,
+    "variant_title": "Midnight Black",
+    "variant_sku": "SKU-HEADPHONE-01-BLK",
+    "color": "Black",
+    "size": "Standard",
+    "material": "Matte Plastic",
+    "price": 2999.0,
+    "discount_price": 2499.0,
+    "effective_price": 2499.0,
+    "stock_quantity": 12,
+    "in_stock": true,
+    "is_available": true
+  },
+  "total_items": 1
+}
+
+API for List Wishlist
+url: http://192.168.1.52:8000/api/user/wishlist/
+method: GET
+
+headers:
+Authorization: Bearer <customer_token>
+
+params:
+none
+
+response:
+{
+  "success": true,
+  "total_items": 1,
+  "wishlist": [
+    {
+      "id": 1,
+      "product_id": 81,
+      "name": "Wireless Noise Cancelling Headphones",
+      "variant_id": 16,
+      "variant_title": "Midnight Black",
+      "price": 2999.0,
+      "discount_price": 2499.0,
+      "effective_price": 2499.0,
+      "stock_quantity": 12,
+      "in_stock": true,
+      "is_available": true
+    }
+  ]
+}
+
+API for Remove from Wishlist
+url: http://192.168.1.52:8000/api/user/wishlist/remove/<product_id>/variant/<variant_id>/
+alias: http://192.168.1.52:8000/api/user/wishlist/remove/<product_id>/
+method: DELETE
+
+headers:
+Authorization: Bearer <customer_token>
+
+params:
+none
+
+response:
+{
+  "success": true,
+  "message": "Product removed from wishlist successfully.",
+  "removed_wishlist_item_id": 2,
+  "product_id": 81,
+  "variant_id": 16,
+  "total_items": 0
+}
+
+API for Add to Cart
+url: http://192.168.1.52:8000/api/user/cart/add/
+method: POST
+
+headers:
+Authorization: Bearer <customer_token>
+Content-Type: application/json
+
+params:
+{
+  "product_id": 81,
+  "variant_id": 16,
+  "quantity": 1
+}
+
+response:
+{
+  "success": true,
+  "message": "Product added to cart successfully.",
+  "cart_item": {
+    "id": 1,
+    "product_id": 81,
+    "product_name": "Wireless Noise Cancelling Headphones",
+    "variant_id": 16,
+    "variant_title": "Midnight Black",
+    "regular_price": 2999.0,
+    "effective_price": 2499.0,
+    "quantity": 1,
+    "line_total": 2499.0,
+    "available_stock": 12,
+    "in_stock": true
+  },
+  "cart": {
+    "item_count": 1,
+    "total_quantity": 1,
+    "regular_subtotal": 2999.0,
+    "discount": 500.0,
+    "total": 2499.0,
+    "items": []
+  }
+}
+
+API for View Cart
+url: http://192.168.1.52:8000/api/user/cart/
+method: GET
+
+headers:
+Authorization: Bearer <customer_token>
+
+params:
+none
+
+response:
+{
+  "success": true,
+  "cart": {
+    "item_count": 2,
+    "total_quantity": 3,
+    "regular_subtotal": 53997.0,
+    "discount": 4000.0,
+    "total": 49997.0,
+    "items": []
+  }
+}
+
+API for Remove Cart Item
+url: http://192.168.1.52:8000/api/user/cart/remove/
+method: POST
+
+headers:
+Authorization: Bearer <customer_token>
+Content-Type: application/json
+
+params:
+{
+  "cart_item_id": 1
+}
+
+response:
+{
+  "success": true,
+  "message": "Item removed from cart successfully.",
+  "cart": {
+    "item_count": 1,
+    "total_quantity": 2,
+    "total": 2998.0,
+    "items": []
+  }
+}
+
+API for Clear Cart
+url: http://192.168.1.52:8000/api/user/cart/clear/
+method: POST
+
+headers:
+Authorization: Bearer <customer_token>
+
+params:
+none
+
+response:
+{
+  "success": true,
+  "message": "Cart cleared successfully.",
+  "cart": {
+    "item_count": 0,
+    "total_quantity": 0,
+    "total": 0.0,
+    "items": []
+  }
+}
+
+API for Checkout (COD or Online)
+url: http://192.168.1.52:8000/api/user/checkout/
+method: POST
+
+headers:
+Authorization: Bearer <customer_token>
+Content-Type: application/json
+
+params:
+{
+  "address_id": 1,
+  "payment_method": "COD",
+  "provider": "RAZORPAY"
+}
+
+response:
+{
+  "success": true,
+  "message": "Order placed successfully. Payment will be collected on delivery.",
+  "order": {
+    "id": 14,
+    "order_number": "ORD-20261023-4542",
+    "total_amount": 49997.0,
+    "payment_method": "COD",
+    "payment_status": "PENDING",
+    "status": "PENDING"
+  },
+  "payment": {
+    "id": 5,
+    "reference": "PAY-20261023-A89F0E12",
+    "method": "COD",
+    "amount": 49997.0,
+    "currency": "INR",
+    "status": "PENDING",
+    "requires_online_payment": false
+  },
+  "cart_cleared": true
+}
+
+API for Verify Online Payment
+url: http://192.168.1.52:8000/api/user/payment/verify/
+method: POST
+
+headers:
+Authorization: Bearer <customer_token>
+Content-Type: application/json
+X-Payment-Signature: <HMAC-SHA256 signature>
+
+params:
+{
+  "payment_reference": "PAY-20261023-72B2B30883",
+  "status": "PAID",
+  "provider": "RAZORPAY",
+  "provider_payment_id": "pay_O7s6d5f4g3h2j1",
+  "provider_order_id": "order_K8j7h6g5f4d3s2"
+}
+
+response:
+{
+  "success": true,
+  "message": "Payment verified successfully. Order confirmed.",
+  "payment": {
+    "id": 6,
+    "reference": "PAY-20261023-72B2B30883",
+    "order_id": 15,
+    "order_number": "ORD-20261023-9931",
+    "method": "ONLINE",
+    "amount": 1499.0,
+    "currency": "INR",
+    "status": "PAID",
+    "requires_online_payment": false,
+    "provider": "RAZORPAY"
+  },
+  "order": {
+    "id": 15,
+    "order_number": "ORD-20261023-9931",
+    "total_amount": 1499.0,
+    "payment_method": "ONLINE",
+    "payment_status": "PAID",
+    "status": "PENDING"
+  }
+}
+
+API for Payment Status
+url: http://192.168.1.52:8000/api/user/payment/status/<payment_reference>/
+method: GET
+
+headers:
+Authorization: Bearer <customer_token>
+
+params:
+none
+
+response:
+{
+  "success": true,
+  "payment": {
+    "reference": "PAY-20261023-72B2B30883",
+    "method": "ONLINE",
+    "amount": 1499.0,
+    "status": "PAID",
+    "paid_at": "2026-10-23T14:52:10+00:00"
+  },
+  "order": {
+    "order_number": "ORD-20261023-9931",
+    "payment_status": "PAID",
+    "status": "PENDING"
+  }
+}
+
+API for Customer Orders List
+url: http://192.168.1.52:8000/api/user/orders/
+method: GET
+
+headers:
+Authorization: Bearer <customer_token>
+
+params:
+none
+
+response:
+{
+  "success": true,
+  "count": 2,
+  "orders": [
+    {
+      "id": 15,
+      "order_number": "ORD-20261023-9931",
+      "total_amount": 1499.0,
+      "payment_method": "ONLINE",
+      "payment_status": "PAID",
+      "status": "PENDING",
+      "status_display": "Pending Confirmation",
+      "item_count": 1,
+      "created_at": "2026-10-23T14:50:00+00:00"
+    }
+  ]
+}
+
+API for Customer Order Detail
+url: http://192.168.1.52:8000/api/user/orders/<order_id>/
+method: GET
+
+headers:
+Authorization: Bearer <customer_token>
+
+params:
+none
+
+API for Customer Order Tracking
+url: http://192.168.1.52:8000/api/user/orders/<order_id>/tracking/
+method: GET
+
+headers:
+Authorization: Bearer <customer_token>
+
+params:
+none
+
+API for Create Order Cancel / Return Request
+url: http://192.168.1.52:8000/api/user/orders/<order_id>/request/
+method: POST
+
+headers:
+Authorization: Bearer <customer_token>
+Content-Type: application/json
+
+params:
+{
+  "request_type": "RETURN",
+  "order_item_id": 59,
+  "reason": "Item arrived damaged",
+  "details": "The package was damaged on arrival."
+}
+
+response:
+{
+  "success": true,
+  "message": "Return request submitted successfully.",
+  "request": {
+    "id": 2,
+    "request_number": "REQ-20261023-9919FC49",
+    "request_type": "RETURN",
+    "order_id": 47,
+    "order_item_id": 59,
+    "reason": "Item arrived damaged",
+    "status": "PENDING"
+  }
+}
+
+API for List Customer Order Requests
+url: http://192.168.1.52:8000/api/user/order-requests/
+method: GET
+
+headers:
+Authorization: Bearer <customer_token>
+
+params:
+request_type: CANCEL (optional: CANCEL, RETURN)
+status: PENDING (optional: PENDING, APPROVED, REJECTED, COMPLETED)
+
+API for List Product Reviews
+url: http://192.168.1.52:8000/api/user/products/<product_id>/reviews/
+method: GET
+
+params:
+none
+
+API for Create Product Review
+url: http://192.168.1.52:8000/api/user/products/<product_id>/reviews/
+method: POST
+
+headers:
+Authorization: Bearer <customer_token>
+Content-Type: application/json
+
+params:
+{
+  "variant_id": 16,
+  "rating": 5,
+  "title": "Excellent quality",
+  "comment": "The black variant looks and works great."
+}
+
+API for Update Product Review
+url: http://192.168.1.52:8000/api/user/reviews/<review_id>/update/
+method: PATCH
+
+headers:
+Authorization: Bearer <customer_token>
+
+API for Delete Product Review
+url: http://192.168.1.52:8000/api/user/reviews/<review_id>/delete/
+method: DELETE
+
+headers:
+Authorization: Bearer <customer_token>
+
+API for List Notifications
+url: http://192.168.1.52:8000/api/user/notifications/
+method: GET
+
+headers:
+Authorization: Bearer <customer_token>
+
+params:
+status: all (optional: all, read, unread)
+type: ORDER_UPDATE (optional)
+page: 1 (optional)
+limit: 20 (optional)
+
+API for Unread Notifications Count
+url: http://192.168.1.52:8000/api/user/notifications/unread-count/
+method: GET
+
+headers:
+Authorization: Bearer <customer_token>
+
+API for Mark Notification Read
+url: http://192.168.1.52:8000/api/user/notifications/<notification_id>/read/
+method: POST
+
+headers:
+Authorization: Bearer <customer_token>
+
+API for Mark All Notifications Read
+url: http://192.168.1.52:8000/api/user/notifications/read-all/
+method: POST
+
+headers:
+Authorization: Bearer <customer_token>
+
