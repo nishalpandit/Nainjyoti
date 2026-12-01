@@ -722,22 +722,17 @@ response:
 }
 ```
 
----
+API for List Product Variants
+url: http://192.168.1.52:8000/api/vendor/products/1/variants/
+method: GET
 
-## Product Variant Management APIs
+headers:
+Authorization: Bearer <vendor_token>
 
-API for List Product Variants  
-url: http://192.168.1.52:8000/api/vendor/products/1/variants/  
-method: GET  
+params:
+none
 
-headers:  
-Authorization: Bearer <vendor_token> (required)  
-
-params:  
-none  
-
-response:  
-```json
+response:
 {
   "success": true,
   "product_id": 1,
@@ -770,41 +765,29 @@ response:
     }
   ]
 }
-```
 
----
+API for Create Product Variant
+url: http://192.168.1.52:8000/api/vendor/products/1/variants/create/
+method: POST
 
-API for Create Product Variant (Single or Color Multi-Size)  
-url: http://192.168.1.52:8000/api/vendor/products/1/variants/create/  
-method: POST  
+headers:
+Authorization: Bearer <vendor_token>
+Content-Type: multipart/form-data
 
-headers:  
-Authorization: Bearer <vendor_token> (required)  
-Content-Type: multipart/form-data (when uploading images) or application/json  
+params:
+title: Midnight Black / Large
+color: Midnight Black
+size: L
+material: Silicone
+sku: WATCH-PRO-001-L-BLK
+price: 3499.00
+discount_price: 2999.00
+stock_quantity: 25
+is_active: true
+images: [optional files]
+sizes: [{"size":"S","stock_quantity":15,"price":"999.00","discount_price":"799.00"}] (optional, for color multi-size batch)
 
-params (Single Variant):  
-title: Midnight Black / Large  
-color: Midnight Black (optional)  
-size: L (optional)  
-material: Silicone (optional)  
-sku: WATCH-PRO-001-L-BLK (optional, auto-generated if blank)  
-price: 3499.00  
-discount_price: 2999.00 (optional)  
-stock_quantity: 25  
-is_active: true (optional, default: true)  
-images: [optional, one or more binary image files]  
-
-params (Color Multi-Size Batch):  
-color: Crimson Red  
-material: Pure Cotton (optional)  
-price: 999.00 (default price, optional if set per size)  
-discount_price: 799.00 (optional)  
-sizes: `[{"size":"S","stock_quantity":15,"price":"999.00","discount_price":"799.00"},{"size":"M","stock_quantity":25}]`  
-images: [optional, multiple binary image files]  
-is_active: true (optional)  
-
-response:  
-```json
+response:
 {
   "success": true,
   "message": "Product variant created successfully",
@@ -820,166 +803,148 @@ response:
   },
   "product_stock_quantity": 25
 }
-```
 
----
+API for Get Product Variant Detail
+url: http://192.168.1.52:8000/api/vendor/variants/10/
+method: GET
 
-API for Get Product Variant Detail  
-url: http://192.168.1.52:8000/api/vendor/variants/10/  
-method: GET  
+headers:
+Authorization: Bearer <vendor_token>
 
-headers:  
-Authorization: Bearer <vendor_token> (required)  
+params:
+none
 
-params:  
-none  
+API for Update Product Variant
+url: http://192.168.1.52:8000/api/vendor/variants/10/update/
+method: POST
 
----
+headers:
+Authorization: Bearer <vendor_token>
 
-API for Update Product Variant  
-url: http://192.168.1.52:8000/api/vendor/variants/10/update/  
-method: POST / PUT / PATCH  
+params:
+title: Midnight Black / XL
+color: Midnight Black
+size: XL
+material: Silicone
+sku: WATCH-PRO-001-XL-BLK
+price: 3599.00
+discount_price: 3099.00
+stock_quantity: 30
+is_active: true
+images: [optional files]
 
-headers:  
-Authorization: Bearer <vendor_token> (required)  
-Content-Type: multipart/form-data or application/json  
+API for Delete Product Variant
+url: http://192.168.1.52:8000/api/vendor/variants/10/delete/
+method: DELETE
 
-params (all optional):  
-title: Midnight Black / XL  
-color: Midnight Black  
-size: XL  
-material: Silicone  
-sku: WATCH-PRO-001-XL-BLK  
-price: 3599.00  
-discount_price: 3099.00  
-stock_quantity: 30  
-is_active: true  
-images: [optional binary files]  
+headers:
+Authorization: Bearer <vendor_token>
 
----
+params:
+none
 
-API for Delete Product Variant  
-url: http://192.168.1.52:8000/api/vendor/variants/10/delete/  
-method: DELETE / POST  
+API for Delete Product Variant Image
+url: http://192.168.1.52:8000/api/vendor/variants/images/5/delete/
+method: DELETE
 
-headers:  
-Authorization: Bearer <vendor_token> (required)  
+headers:
+Authorization: Bearer <vendor_token>
 
----
+params:
+none
 
-API for Delete Product Variant Gallery Image  
-url: http://192.168.1.52:8000/api/vendor/variants/images/5/delete/  
-method: DELETE / POST  
+API for Vendor Orders List
+url: http://192.168.1.52:8000/api/vendor/orders/
+method: GET
 
-headers:  
-Authorization: Bearer <vendor_token> (required)  
+headers:
+Authorization: Bearer <vendor_token>
 
----
+params:
+status: ALL (optional: ALL, PENDING, CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED, RETURNED)
+search: ORD-20261017 (optional)
+date_from: 2026-10-01 (optional)
+date_to: 2026-10-31 (optional)
+ordering: -created_at (optional)
+limit: 50 (optional)
 
-## Vendor Order & Fulfillment APIs
+API for Vendor Order Detail
+url: http://192.168.1.52:8000/api/vendor/orders/1/
+method: GET
 
-API for List Vendor-wise Order Items  
-url: http://192.168.1.52:8000/api/vendor/orders/  
-method: GET  
+headers:
+Authorization: Bearer <vendor_token>
 
-headers:  
-Authorization: Bearer <vendor_token> (required)  
+params:
+none
 
-params:  
-status: ALL (optional, choices: ALL, PENDING, CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED, RETURNED)  
-search: ORD-20261017 (optional, search by order number, customer name, or phone)  
-date_from: 2026-10-01 (optional, YYYY-MM-DD)  
-date_to: 2026-10-31 (optional, YYYY-MM-DD)  
-ordering: -created_at (optional, choices: created_at, -created_at, total_amount, -total_amount)  
-limit: 50 (optional, max 200)  
+API for Vendor Order Status Update
+url: http://192.168.1.52:8000/api/vendor/orders/1/status/
+method: POST
 
----
+headers:
+Authorization: Bearer <vendor_token>
 
-API for Get Vendor Order & Customer Details  
-url: http://192.168.1.52:8000/api/vendor/orders/1/  
-method: GET  
+params:
+status: SHIPPED (CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED, RETURNED)
+courier_name: Delhivery (optional)
+tracking_number: BD-8849102 (optional)
+notes: Dispatched (optional)
 
-headers:  
-Authorization: Bearer <vendor_token> (required)  
+API for Vendor Sales Overview
+url: http://192.168.1.52:8000/api/vendor/sales/overview/
+method: GET
 
----
+headers:
+Authorization: Bearer <vendor_token>
 
-API for Update Order Status & Notify Customer  
-url: http://192.168.1.52:8000/api/vendor/orders/1/status/  
-method: POST / PUT  
+params:
+period: month (optional: today, week, month, year, all)
 
-headers:  
-Authorization: Bearer <vendor_token> (required)  
+API for Vendor Earnings Overview
+url: http://192.168.1.52:8000/api/vendor/earnings/overview/
+method: GET
 
-params:  
-status: SHIPPED (required, choices: CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED, RETURNED, CANCEL_REQUESTED, RETURN_REQUESTED)  
-courier_name: Delhivery (optional)  
-tracking_number: BD-8849102 (optional)  
-notes: Dispatched from Guwahati hub (optional)  
+headers:
+Authorization: Bearer <vendor_token>
 
-notes:  
-- Automatically syncs master order status across vendor-split items, records `OrderStatusHistory`, reconciles COD payment status & `VendorEarning` on `DELIVERED`, restores stock & marks earnings `REFUNDED` on `CANCELLED` / `RETURNED`, and dispatches an in-app `Notification` to the customer.  
+params:
+none
 
----
+API for Vendor Payout Request
+url: http://192.168.1.52:8000/api/vendor/payout/request/
+method: POST
 
-## Sales, Earnings & Settlement APIs
+headers:
+Authorization: Bearer <vendor_token>
 
-API for Vendor Sales Overview  
-url: http://192.168.1.52:8000/api/vendor/sales/overview/  
-method: GET  
+params:
+amount: 2500.00
+bank_name: HDFC Bank (optional)
+account_number: 50100492817291 (optional)
+ifsc_code: HDFC0000123 (optional)
+notes: Weekly settlement (optional)
 
-headers:  
-Authorization: Bearer <vendor_token> (required)  
+API for Vendor Payout History
+url: http://192.168.1.52:8000/api/vendor/payout/history/
+method: GET
 
-params:  
-period: month (optional, choices: today, week, month, year, all)  
+headers:
+Authorization: Bearer <vendor_token>
 
----
+params:
+status: ALL (optional)
+limit: 50 (optional)
 
-API for Vendor Earnings & Balance Overview  
-url: http://192.168.1.52:8000/api/vendor/earnings/overview/  
-method: GET  
+API for Vendor Payout Detail
+url: http://192.168.1.52:8000/api/vendor/payout/detail/1/
+method: GET
 
-headers:  
-Authorization: Bearer <vendor_token> (required)  
+headers:
+Authorization: Bearer <vendor_token>
 
----
-
-API for Request Vendor Settlement / Payout  
-url: http://192.168.1.52:8000/api/vendor/payout/request/  
-method: POST  
-
-headers:  
-Authorization: Bearer <vendor_token> (required)  
-
-params:  
-amount: 2500.00 (required, must be <= available balance)  
-bank_name: HDFC Bank (optional if saved in store profile)  
-account_number: 50100492817291 (optional if saved in store profile)  
-ifsc_code: HDFC0000123 (optional if saved in store profile)  
-notes: Weekly settlement request (optional)  
-
----
-
-API for Vendor Settlement / Payout History  
-url: http://192.168.1.52:8000/api/vendor/payout/history/  
-method: GET  
-
-headers:  
-Authorization: Bearer <vendor_token> (required)  
-
-params:  
-status: ALL (optional, filter by payout status)  
-limit: 50 (optional, max 200)  
-
----
-
-API for Get Specific Settlement / Payout Detail  
-url: http://192.168.1.52:8000/api/vendor/payout/detail/1/  
-method: GET  
-
-headers:  
-Authorization: Bearer <vendor_token> (required)  
+params:
+none
 
 
 
