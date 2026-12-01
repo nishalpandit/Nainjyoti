@@ -6971,17 +6971,17 @@ def api_product_variant_image_delete(request, image_id):
     if not img:
         return JsonResponse({"success": False, "message": "Variant image not found."}, status=404)
 
-    user = request.user
-    is_admin = user.is_authenticated and (user.is_staff or user.is_superuser)
-    vendor = getattr(user, 'vendor_profile', None) if user.is_authenticated else None
-
-    auth_header = request.META.get('HTTP_AUTHORIZATION', '')
-    if auth_header.startswith('Bearer '):
-        token = auth_header.split(' ', 1)[1].strip()
-        vendor = VendorProfile.objects.filter(auth_token=token).first()
-
-    if not is_admin:
-        if not vendor or img.product.vendor_id != vendor.id:
+    if request.path.startswith('/api/vendor/'):
+        vendor, err_resp = _require_vendor_auth(request)
+        if err_resp:
+            return err_resp
+        if img.product.vendor_id != vendor.id:
+            return JsonResponse({"success": False, "message": "Permission denied."}, status=403)
+    else:
+        user = request.user
+        is_admin = user.is_authenticated and (user.is_staff or user.is_superuser)
+        vendor = _get_authenticated_vendor(request)
+        if not is_admin and (not vendor or img.product.vendor_id != vendor.id):
             return JsonResponse({"success": False, "message": "Permission denied."}, status=403)
 
     img.delete()
@@ -8794,6 +8794,12 @@ def api_product_list(request):
 
         qs = qs.filter(status=_normalize_product_status(status_param))
 
+    is_approved_param = request.GET.get("is_approved", "").strip()
+    if is_approved_param != "":
+        is_approved_bool, is_valid_bool = _parse_boolean(is_approved_param)
+        if is_valid_bool:
+            qs = qs.filter(is_approved=is_approved_bool)
+
 
 
     # Search keyword
@@ -9052,6 +9058,13 @@ def api_product_create(request):
 
 
 
+    is_vendor_route = request.path.startswith('/api/vendor/')
+    is_approved = False if is_vendor_route else True
+    if not is_vendor_route and "is_approved" in data:
+        parsed_approved, valid_approved = _parse_boolean(data.get("is_approved"))
+        if valid_approved:
+            is_approved = parsed_approved
+
     product = Product(
 
         vendor=vendor,
@@ -9072,7 +9085,7 @@ def api_product_create(request):
 
         status=status_val,
 
-        is_approved=True
+        is_approved=is_approved
 
     )
 
@@ -9545,6 +9558,11 @@ def api_product_update(request, product_id):
         product.image = str(data["image_url"]).strip()
 
 
+
+    if not request.path.startswith('/api/vendor/') and "is_approved" in data:
+        parsed_approved, valid_approved = _parse_boolean(data.get("is_approved"))
+        if valid_approved:
+            product.is_approved = parsed_approved
 
     product.save()
 
@@ -10768,6 +10786,55 @@ def api_vendor_order_detail(request, order_id):
 
 @csrf_exempt
 
+def _sync_master_order_status(order, fallback_status):
+    """Derive master Order status from all vendor-split OrderItems."""
+    all_statuses = list(order.items.values_list('status', flat=True))
+    if not all_statuses:
+        return fallback_status
+    if all(s == 'CANCELLED' for s in all_statuses):
+        return 'CANCELLED'
+    active_statuses = [s for s in all_statuses if s != 'CANCELLED']
+    if active_statuses and all(s == active_statuses[0] for s in active_statuses):
+        return active_statuses[0]
+    progression = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED']
+    if all(s in progression for s in active_statuses):
+        return min(active_statuses, key=lambda s: progression.index(s))
+    return fallback_status
+
+
+def _notify_customer_order_status(order, new_status, vendor_name="", courier_name="", tracking_number=""):
+    """Create an in-app Notification for the customer when an order status changes."""
+    if not order.customer_id:
+        return
+    status_messages = {
+        'CONFIRMED': f'Your order {order.order_number} has been confirmed by {vendor_name or "the seller"}.',
+        'PROCESSING': f'Your order {order.order_number} is now being packed and processed.',
+        'SHIPPED': f'Your order {order.order_number} has been shipped'
+                   + (f' via {courier_name}' if courier_name else '')
+                   + (f' (Tracking: {tracking_number})' if tracking_number else '') + '.',
+        'DELIVERED': f'Your order {order.order_number} has been delivered. Thank you for shopping with Assam Crafts!',
+        'CANCELLED': f'Your order {order.order_number} was cancelled by {vendor_name or "the seller"}.',
+        'RETURNED': f'Return completed for your order {order.order_number}.',
+    }
+    msg = status_messages.get(new_status)
+    if not msg:
+        return
+    Notification.objects.create(
+        user=order.customer,
+        order=order,
+        notification_type='CANCELLATION' if new_status == 'CANCELLED' else ('RETURN' if new_status == 'RETURNED' else 'ORDER_UPDATE'),
+        title=f'Order {order.order_number} {new_status.replace("_", " ").title()}',
+        message=msg,
+        data={
+            'order_id': order.id,
+            'order_number': order.order_number,
+            'status': new_status,
+            'courier_name': courier_name,
+            'tracking_number': tracking_number,
+        },
+    )
+
+
 def api_vendor_order_status_update(request, order_id):
 
     """
@@ -10886,9 +10953,9 @@ def api_vendor_order_status_update(request, order_id):
 
 
 
-    order.status = raw_status
+    order.status = _sync_master_order_status(order, raw_status)
 
-    if raw_status == 'DELIVERED' and order.payment_method == 'COD':
+    if order.status == 'DELIVERED' and order.payment_method == 'COD':
 
         order.payment_status = 'PAID'
 
@@ -10952,7 +11019,8 @@ def api_vendor_order_status_update(request, order_id):
 
 
 
-    elif raw_status == 'CANCELLED':
+    cancel_notified = False
+    if raw_status == 'CANCELLED':
         # Auto-complete pending cancellation requests if present and notify customer
         for req in order.customer_requests.filter(request_type='CANCEL', status='PENDING'):
             req.status = 'COMPLETED'
@@ -10966,6 +11034,7 @@ def api_vendor_order_status_update(request, order_id):
                 message=f'Your cancellation request {req.request_number} has been confirmed by the seller.',
                 data={'request_id': req.id, 'request_number': req.request_number, 'order_status': 'CANCELLED'},
             )
+            cancel_notified = True
 
         for item in vendor_items:
 
@@ -11033,6 +11102,9 @@ def api_vendor_order_status_update(request, order_id):
 
             VendorEarning.objects.filter(order=order, order_item=item).update(status='REFUNDED')
 
+    elif raw_status == 'RETURNED':
+        VendorEarning.objects.filter(order=order, order_item__in=vendor_items).update(status='REFUNDED')
+
 
 
     if old_status == 'CANCEL_REQUESTED' and raw_status in ['CONFIRMED', 'PROCESSING', 'SHIPPED']:
@@ -11048,6 +11120,16 @@ def api_vendor_order_status_update(request, order_id):
                 message=f'Your cancellation request {req.request_number} could not be approved as the seller has proceeded with fulfillment ({raw_status}).',
                 data={'request_id': req.id, 'request_number': req.request_number, 'order_status': raw_status},
             )
+            cancel_notified = True
+
+    if not cancel_notified and old_status != raw_status:
+        _notify_customer_order_status(
+            order,
+            raw_status,
+            vendor_name=vendor.business_name,
+            courier_name=courier_name,
+            tracking_number=tracking_number,
+        )
 
     first_item = vendor_items.first()
 

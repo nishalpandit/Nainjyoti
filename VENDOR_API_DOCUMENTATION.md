@@ -1,4 +1,4 @@
-# Nainjyoti Vendor & Merchant API Documentation
+# Assam Crafts Vendor & Merchant API Documentation
 
 > **Bearer Token Authentication Policy**:
 > - **Bearer Token Expiry**: **Never Expires (Permanent)**
@@ -380,7 +380,7 @@ response:
     "unit": "Piece",
     "image": "/media/products/smart_watch.png",
     "status": "ACTIVE",
-    "is_approved": true,
+    "is_approved": false,
     "created_at": "2026-10-17T05:12:37.568900+00:00",
     "updated_at": "2026-10-17T05:12:37.568922+00:00"
   }
@@ -401,6 +401,7 @@ category_id: 2 (optional, filter by Category master ID)
 category: Electronics (optional, filter by Category master name)  
 search: Watch (optional, search in product name, SKU, or description)  
 status: ACTIVE (optional, filter by ACTIVE, INACTIVE, OUT_OF_STOCK)  
+is_approved: true (optional, filter by true or false for Admin Approval status)  
 min_price: 2000 (optional, filter minimum price)  
 max_price: 4000 (optional, filter maximum price)  
 in_stock: true (optional, filter items where stock_quantity > 0)  
@@ -720,6 +721,265 @@ response:
   ]
 }
 ```
+
+---
+
+## Product Variant Management APIs
+
+API for List Product Variants  
+url: http://192.168.1.52:8000/api/vendor/products/1/variants/  
+method: GET  
+
+headers:  
+Authorization: Bearer <vendor_token> (required)  
+
+params:  
+none  
+
+response:  
+```json
+{
+  "success": true,
+  "product_id": 1,
+  "product_name": "Wireless Noise Cancelling Smart Watch Pro",
+  "total_variants": 1,
+  "variants": [
+    {
+      "id": 10,
+      "product_id": 1,
+      "title": "Midnight Black / Large",
+      "color": "Midnight Black",
+      "size": "L",
+      "material": "Silicone",
+      "sku": "WATCH-PRO-001-L-BLK",
+      "price": 3499.0,
+      "discount_price": 2999.0,
+      "effective_price": 2999.0,
+      "stock_quantity": 25,
+      "is_active": true,
+      "image_url": "/media/products/variants/watch_black.png",
+      "images": ["/media/products/variants/watch_black.png"]
+    }
+  ],
+  "color_groups": [
+    {
+      "color": "Midnight Black",
+      "images": ["/media/products/variants/watch_black.png"],
+      "variants": [],
+      "total_stock": 25
+    }
+  ]
+}
+```
+
+---
+
+API for Create Product Variant (Single or Color Multi-Size)  
+url: http://192.168.1.52:8000/api/vendor/products/1/variants/create/  
+method: POST  
+
+headers:  
+Authorization: Bearer <vendor_token> (required)  
+Content-Type: multipart/form-data (when uploading images) or application/json  
+
+params (Single Variant):  
+title: Midnight Black / Large  
+color: Midnight Black (optional)  
+size: L (optional)  
+material: Silicone (optional)  
+sku: WATCH-PRO-001-L-BLK (optional, auto-generated if blank)  
+price: 3499.00  
+discount_price: 2999.00 (optional)  
+stock_quantity: 25  
+is_active: true (optional, default: true)  
+images: [optional, one or more binary image files]  
+
+params (Color Multi-Size Batch):  
+color: Crimson Red  
+material: Pure Cotton (optional)  
+price: 999.00 (default price, optional if set per size)  
+discount_price: 799.00 (optional)  
+sizes: `[{"size":"S","stock_quantity":15,"price":"999.00","discount_price":"799.00"},{"size":"M","stock_quantity":25}]`  
+images: [optional, multiple binary image files]  
+is_active: true (optional)  
+
+response:  
+```json
+{
+  "success": true,
+  "message": "Product variant created successfully",
+  "variant": {
+    "id": 10,
+    "product_id": 1,
+    "title": "Midnight Black / Large",
+    "sku": "WATCH-PRO-001-L-BLK",
+    "price": 3499.0,
+    "discount_price": 2999.0,
+    "stock_quantity": 25,
+    "is_active": true
+  },
+  "product_stock_quantity": 25
+}
+```
+
+---
+
+API for Get Product Variant Detail  
+url: http://192.168.1.52:8000/api/vendor/variants/10/  
+method: GET  
+
+headers:  
+Authorization: Bearer <vendor_token> (required)  
+
+params:  
+none  
+
+---
+
+API for Update Product Variant  
+url: http://192.168.1.52:8000/api/vendor/variants/10/update/  
+method: POST / PUT / PATCH  
+
+headers:  
+Authorization: Bearer <vendor_token> (required)  
+Content-Type: multipart/form-data or application/json  
+
+params (all optional):  
+title: Midnight Black / XL  
+color: Midnight Black  
+size: XL  
+material: Silicone  
+sku: WATCH-PRO-001-XL-BLK  
+price: 3599.00  
+discount_price: 3099.00  
+stock_quantity: 30  
+is_active: true  
+images: [optional binary files]  
+
+---
+
+API for Delete Product Variant  
+url: http://192.168.1.52:8000/api/vendor/variants/10/delete/  
+method: DELETE / POST  
+
+headers:  
+Authorization: Bearer <vendor_token> (required)  
+
+---
+
+API for Delete Product Variant Gallery Image  
+url: http://192.168.1.52:8000/api/vendor/variants/images/5/delete/  
+method: DELETE / POST  
+
+headers:  
+Authorization: Bearer <vendor_token> (required)  
+
+---
+
+## Vendor Order & Fulfillment APIs
+
+API for List Vendor-wise Order Items  
+url: http://192.168.1.52:8000/api/vendor/orders/  
+method: GET  
+
+headers:  
+Authorization: Bearer <vendor_token> (required)  
+
+params:  
+status: ALL (optional, choices: ALL, PENDING, CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED, RETURNED)  
+search: ORD-20261017 (optional, search by order number, customer name, or phone)  
+date_from: 2026-10-01 (optional, YYYY-MM-DD)  
+date_to: 2026-10-31 (optional, YYYY-MM-DD)  
+ordering: -created_at (optional, choices: created_at, -created_at, total_amount, -total_amount)  
+limit: 50 (optional, max 200)  
+
+---
+
+API for Get Vendor Order & Customer Details  
+url: http://192.168.1.52:8000/api/vendor/orders/1/  
+method: GET  
+
+headers:  
+Authorization: Bearer <vendor_token> (required)  
+
+---
+
+API for Update Order Status & Notify Customer  
+url: http://192.168.1.52:8000/api/vendor/orders/1/status/  
+method: POST / PUT  
+
+headers:  
+Authorization: Bearer <vendor_token> (required)  
+
+params:  
+status: SHIPPED (required, choices: CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED, RETURNED, CANCEL_REQUESTED, RETURN_REQUESTED)  
+courier_name: Delhivery (optional)  
+tracking_number: BD-8849102 (optional)  
+notes: Dispatched from Guwahati hub (optional)  
+
+notes:  
+- Automatically syncs master order status across vendor-split items, records `OrderStatusHistory`, reconciles COD payment status & `VendorEarning` on `DELIVERED`, restores stock & marks earnings `REFUNDED` on `CANCELLED` / `RETURNED`, and dispatches an in-app `Notification` to the customer.  
+
+---
+
+## Sales, Earnings & Settlement APIs
+
+API for Vendor Sales Overview  
+url: http://192.168.1.52:8000/api/vendor/sales/overview/  
+method: GET  
+
+headers:  
+Authorization: Bearer <vendor_token> (required)  
+
+params:  
+period: month (optional, choices: today, week, month, year, all)  
+
+---
+
+API for Vendor Earnings & Balance Overview  
+url: http://192.168.1.52:8000/api/vendor/earnings/overview/  
+method: GET  
+
+headers:  
+Authorization: Bearer <vendor_token> (required)  
+
+---
+
+API for Request Vendor Settlement / Payout  
+url: http://192.168.1.52:8000/api/vendor/payout/request/  
+method: POST  
+
+headers:  
+Authorization: Bearer <vendor_token> (required)  
+
+params:  
+amount: 2500.00 (required, must be <= available balance)  
+bank_name: HDFC Bank (optional if saved in store profile)  
+account_number: 50100492817291 (optional if saved in store profile)  
+ifsc_code: HDFC0000123 (optional if saved in store profile)  
+notes: Weekly settlement request (optional)  
+
+---
+
+API for Vendor Settlement / Payout History  
+url: http://192.168.1.52:8000/api/vendor/payout/history/  
+method: GET  
+
+headers:  
+Authorization: Bearer <vendor_token> (required)  
+
+params:  
+status: ALL (optional, filter by payout status)  
+limit: 50 (optional, max 200)  
+
+---
+
+API for Get Specific Settlement / Payout Detail  
+url: http://192.168.1.52:8000/api/vendor/payout/detail/1/  
+method: GET  
+
+headers:  
+Authorization: Bearer <vendor_token> (required)  
 
 
 

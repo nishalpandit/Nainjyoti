@@ -912,3 +912,134 @@ class AdminDashboardCRUDTests(TestCase):
             auth_body = self.client.get(reverse(auth_route)).content.decode('utf-8')
             self.assertIn(reverse('privacy_policy'), auth_body)
             self.assertIn(reverse('account_deletion'), auth_body)
+
+    def test_vendor_flowchart_variants_product_approval_and_order_notifications(self):
+        self.vendor.generate_new_token()
+        vendor_auth = {'HTTP_AUTHORIZATION': f'Bearer {self.vendor.auth_token}'}
+
+        # 1. Vendor creates product -> submitted for Admin Approval (is_approved=False)
+        create_prod = self.client.post(
+            reverse('api_vendor_product_create'),
+            data=json.dumps({
+                'name': 'Muga Silk Mekhela',
+                'category_id': self.category.id,
+                'price': '4500.00',
+                'stock_quantity': 5,
+            }),
+            content_type='application/json',
+            **vendor_auth,
+        )
+        self.assertEqual(create_prod.status_code, 201)
+        prod_data = create_prod.json()['product']
+        self.assertFalse(prod_data['is_approved'])
+        product_id = prod_data['id']
+
+        # Vendor cannot self-approve via update endpoint
+        self_approve = self.client.post(
+            reverse('api_vendor_product_update', args=[product_id]),
+            data=json.dumps({'is_approved': True, 'price': '4600.00'}),
+            content_type='application/json',
+            **vendor_auth,
+        )
+        self.assertEqual(self_approve.status_code, 200)
+        self.assertFalse(self_approve.json()['product']['is_approved'])
+
+        # 2. Vendor manages Product Variants via vendor variant APIs
+        create_var = self.client.post(
+            reverse('api_vendor_product_variant_create', args=[product_id]),
+            data=json.dumps({
+                'color': 'Golden',
+                'material': 'Muga Silk',
+                'price': '4600.00',
+                'sizes': [
+                    {'size': 'Free Size', 'stock_quantity': 8, 'price': '4600.00'},
+                    {'size': 'Custom', 'stock_quantity': 4, 'price': '4900.00'},
+                ],
+            }),
+            content_type='application/json',
+            **vendor_auth,
+        )
+        self.assertEqual(create_var.status_code, 201)
+        self.assertEqual(create_var.json()['created_count'], 2)
+        variant_id = create_var.json()['variants'][0]['id']
+
+        list_vars = self.client.get(
+            reverse('api_vendor_product_variant_list', args=[product_id]),
+            **vendor_auth,
+        )
+        self.assertEqual(list_vars.status_code, 200)
+        self.assertEqual(list_vars.json()['total_variants'], 2)
+
+        upd_var = self.client.post(
+            reverse('api_vendor_product_variant_update', args=[variant_id]),
+            data=json.dumps({'stock_quantity': 12}),
+            content_type='application/json',
+            **vendor_auth,
+        )
+        self.assertEqual(upd_var.status_code, 200)
+        self.assertEqual(upd_var.json()['variant']['stock_quantity'], 12)
+
+        # 3. Vendor processes order -> customer receives notification & COD/earnings reconcile
+        customer_user = User.objects.create_user(username='flow_cust')
+        customer = UserProfile.objects.create(
+            user=customer_user,
+            first_name='Riya',
+            last_name='Bora',
+            phone='9777700001',
+        )
+        order = Order.objects.create(
+            customer=customer,
+            customer_name='Riya Bora',
+            customer_phone='9777700001',
+            shipping_address='Guwahati',
+            shipping_city='Guwahati',
+            shipping_state='Assam',
+            shipping_pincode='781001',
+            total_amount=Decimal('4600.00'),
+            payment_method='COD',
+            payment_status='PENDING',
+            status='PENDING',
+        )
+        variant_obj = ProductVariant.objects.get(pk=variant_id)
+        OrderItem.objects.create(
+            order=order,
+            product=variant_obj.product,
+            variant=variant_obj,
+            vendor=self.vendor,
+            product_name=variant_obj.product.name,
+            variant_title=variant_obj.title,
+            product_sku=variant_obj.sku,
+            price=Decimal('4600.00'),
+            vendor_unit_price=Decimal('4140.00'),
+            commission_rate=Decimal('10.00'),
+            commission_amount=Decimal('460.00'),
+            quantity=1,
+            total_price=Decimal('4600.00'),
+        )
+
+        ship_resp = self.client.post(
+            reverse('api_vendor_order_status_update', args=[order.id]),
+            data=json.dumps({'status': 'SHIPPED', 'courier_name': 'Delhivery', 'tracking_number': 'DLV123'}),
+            content_type='application/json',
+            **vendor_auth,
+        )
+        self.assertEqual(ship_resp.status_code, 200)
+        self.assertTrue(
+            Notification.objects.filter(
+                user=customer, order=order, notification_type='ORDER_UPDATE'
+            ).exists()
+        )
+
+        deliver_resp = self.client.post(
+            reverse('api_vendor_order_status_update', args=[order.id]),
+            data=json.dumps({'status': 'DELIVERED'}),
+            content_type='application/json',
+            **vendor_auth,
+        )
+        self.assertEqual(deliver_resp.status_code, 200)
+        order.refresh_from_db()
+        self.assertEqual(order.status, 'DELIVERED')
+        self.assertEqual(order.payment_status, 'PAID')
+        self.assertTrue(
+            VendorEarning.objects.filter(vendor=self.vendor, order=order, status='AVAILABLE').exists()
+        )

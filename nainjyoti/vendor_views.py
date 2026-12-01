@@ -16,7 +16,11 @@ from .models import (
     VendorProfile, Category, Product, ProductVariant, Order, OrderItem,
     OrderStatusHistory, VendorEarning, VendorPayout, StockLog
 )
-from .api_views import _get_vendor_balance_summary
+from .api_views import (
+    _get_vendor_balance_summary,
+    _sync_master_order_status,
+    _notify_customer_order_status,
+)
 
 
 def _paginate_queryset(request, queryset, default_page_size=10):
@@ -285,7 +289,7 @@ def vendor_product_add(request):
             description=description,
             image=uploaded_image if uploaded_image else (image_url if image_url else None),
             status='ACTIVE',
-            is_approved=True
+            is_approved=False
         )
 
         # Log initial stock
@@ -301,7 +305,7 @@ def vendor_product_add(request):
                 reference_id=f"INIT-{product.id}"
             )
 
-        messages.success(request, f"Product '{product.name}' (SKU: {product.sku}) created successfully!")
+        messages.success(request, f"Product '{product.name}' (SKU: {product.sku}) submitted for admin approval!")
         return redirect("vendor_products")
 
     return render(request, "vendor/product-form.html", {
@@ -519,22 +523,32 @@ def vendor_order_update_status(request, order_id):
         tracking_number = request.POST.get('tracking_number', '').strip()
         notes = request.POST.get('notes', '').strip()
 
-        old_status = order.status
-        order.status = new_status
-        order.save()
+        valid_statuses = ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED']
+        if new_status not in valid_statuses:
+            messages.error(request, f"Invalid order status '{new_status}'.")
+            return redirect(request.META.get('HTTP_REFERER', 'vendor_orders'))
 
-        # Update items
+        old_status = order.status
+        now = timezone.now()
+        previous_item_statuses = {it.id: it.status for it in vendor_items}
+
+        # Update vendor items
         for it in vendor_items:
             it.status = new_status
             if courier_name:
                 it.courier_name = courier_name
             if tracking_number:
                 it.tracking_number = tracking_number
-            if new_status == 'DELIVERED':
-                it.delivery_date = timezone.now()
-            elif new_status == 'SHIPPED':
-                it.dispatch_date = timezone.now()
+            if new_status == 'DELIVERED' and not it.delivery_date:
+                it.delivery_date = now
+            elif new_status == 'SHIPPED' and not it.dispatch_date:
+                it.dispatch_date = now
             it.save()
+
+        order.status = _sync_master_order_status(order, new_status)
+        if order.status == 'DELIVERED' and order.payment_method == 'COD':
+            order.payment_status = 'PAID'
+        order.save()
 
         # History log
         OrderStatusHistory.objects.create(
@@ -545,11 +559,69 @@ def vendor_order_update_status(request, order_id):
             notes=notes or f"Status changed from {old_status} to {new_status} via Seller Console."
         )
 
-        # Clear earnings if delivered
         if new_status == 'DELIVERED':
-            VendorEarning.objects.filter(vendor=vendor, order=order).update(
-                status='AVAILABLE',
-                cleared_at=timezone.now()
+            for it in vendor_items:
+                earning, created = VendorEarning.objects.get_or_create(
+                    vendor=vendor,
+                    order=order,
+                    order_item=it,
+                    defaults={
+                        'gross_amount': it.total_price,
+                        'commission_rate': it.commission_rate,
+                        'commission_amount': it.commission_amount,
+                        'net_amount': it.vendor_unit_price * it.quantity,
+                        'status': 'AVAILABLE',
+                        'cleared_at': now,
+                    },
+                )
+                if not created:
+                    earning.status = 'AVAILABLE'
+                    earning.cleared_at = now
+                    earning.save()
+        elif new_status == 'CANCELLED':
+            for it in vendor_items:
+                if previous_item_statuses.get(it.id) == 'CANCELLED':
+                    continue
+                if it.variant:
+                    prev_st = it.variant.stock_quantity
+                    it.variant.stock_quantity = prev_st + it.quantity
+                    it.variant.save()
+                    StockLog.objects.create(
+                        product=it.product,
+                        variant=it.variant,
+                        vendor=vendor,
+                        movement_type='RETURN',
+                        quantity_changed=it.quantity,
+                        previous_stock=prev_st,
+                        new_stock=it.variant.stock_quantity,
+                        reason=f"Order {order.order_number} cancelled; {it.quantity} variant units returned to inventory",
+                        reference_id=order.order_number,
+                    )
+                elif it.product:
+                    prev_st = it.product.stock_quantity
+                    it.product.stock_quantity = prev_st + it.quantity
+                    it.product.save()
+                    StockLog.objects.create(
+                        product=it.product,
+                        vendor=vendor,
+                        movement_type='RETURN',
+                        quantity_changed=it.quantity,
+                        previous_stock=prev_st,
+                        new_stock=it.product.stock_quantity,
+                        reason=f"Order {order.order_number} cancelled; {it.quantity} units returned to inventory",
+                        reference_id=order.order_number,
+                    )
+                VendorEarning.objects.filter(order=order, order_item=it).update(status='REFUNDED')
+        elif new_status == 'RETURNED':
+            VendorEarning.objects.filter(order=order, order_item__in=vendor_items).update(status='REFUNDED')
+
+        if old_status != new_status:
+            _notify_customer_order_status(
+                order,
+                new_status,
+                vendor_name=vendor.business_name,
+                courier_name=courier_name,
+                tracking_number=tracking_number,
             )
 
         messages.success(request, f"Order #{order.order_number} status updated to {new_status}!")
