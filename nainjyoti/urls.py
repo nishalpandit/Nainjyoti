@@ -79,6 +79,10 @@ urlpatterns = [
     # Vendor Web Dashboard (Full Dynamic Portal)
     # =========================================================================
     path('vendor-dashboard/', vendor_views.vendor_dashboard, name='vendor_dashboard'),
+    path('vendor-dashboard/categories/', vendor_views.vendor_categories, name='vendor_categories'),
+    path('vendor-dashboard/categories/add/', vendor_views.vendor_category_form, name='vendor_category_add'),
+    path('vendor-dashboard/categories/<int:category_id>/edit/', vendor_views.vendor_category_form, name='vendor_category_edit'),
+    path('vendor-dashboard/categories/<int:category_id>/delete/', vendor_views.vendor_category_delete, name='vendor_category_delete'),
     path('vendor-dashboard/products/', vendor_views.vendor_products, name='vendor_products'),
     path('vendor-dashboard/products/add/', vendor_views.vendor_product_add, name='vendor_product_add'),
     path('vendor-dashboard/products/<int:product_id>/edit/', vendor_views.vendor_product_edit, name='vendor_product_edit'),

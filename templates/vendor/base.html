@@ -14,6 +14,7 @@
         </a>
         <div class="nav-label">Workspace</div>
         <a class="{% block nav_dashboard %}{% endblock %}" href="{% url 'vendor_dashboard' %}"><i class="fa-solid fa-chart-pie"></i><span>Dashboard</span></a>
+        <a class="{% block nav_categories %}{% endblock %}" href="{% url 'vendor_categories' %}"><i class="fa-solid fa-tags"></i><span>Categories</span></a>
         <a class="{% block nav_products %}{% endblock %}" href="{% url 'vendor_products' %}"><i class="fa-solid fa-box"></i><span>Products</span></a>
         <a class="{% block nav_orders %}{% endblock %}" href="{% url 'vendor_orders' %}"><i class="fa-solid fa-bag-shopping"></i><span>Orders</span></a>
         <a class="{% block nav_inventory %}{% endblock %}" href="{% url 'vendor_inventory' %}"><i class="fa-solid fa-warehouse"></i><span>Inventory</span></a>

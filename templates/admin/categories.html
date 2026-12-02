@@ -42,6 +42,13 @@
         <div class="card-head">
           <form method="get" class="filters d-flex gap-2">
             <input class="form-control" type="search" name="q" value="{{ search_query }}" placeholder="Search categories..." aria-label="Search records">
+            <select class="form-select" name="vendor_id" onchange="this.form.submit()" style="max-width: 220px;">
+              <option value="ALL" {% if vendor_filter == 'ALL' or not vendor_filter %}selected{% endif %}>All Owners</option>
+              <option value="GLOBAL" {% if vendor_filter == 'GLOBAL' %}selected{% endif %}>Global (Admin)</option>
+              {% for seller in vendors %}
+                <option value="{{ seller.id }}" {% if vendor_filter == seller.id|stringformat:'s' %}selected{% endif %}>{{ seller.business_name }}</option>
+              {% endfor %}
+            </select>
             <button class="btn btn-outline-secondary" type="submit"><i class="fa-solid fa-filter me-2"></i>Filter</button>
           </form>
           <div class="d-flex align-items-center gap-3">
@@ -59,6 +66,7 @@
                 <th style="width: 70px;">ID</th>
                 <th style="width: 80px;">Thumbnail</th>
                 <th>Category Name</th>
+                <th style="width: 180px;">Owner / Vendor</th>
                 <th style="width: 140px;">Products</th>
                 <th style="width: 120px;">Status</th>
                 <th style="width: 180px;" class="text-end">Actions</th>
@@ -81,6 +89,13 @@
                   <strong class="fs-6 d-block">{{ cat.name }}</strong>
                   {% if cat.description %}
                     <small class="text-muted">{{ cat.description|truncatewords:10 }}</small>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if cat.vendor %}
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">{{ cat.vendor.business_name }}</span>
+                  {% else %}
+                    <span class="badge bg-light text-dark border px-2 py-1">Global (Admin)</span>
                   {% endif %}
                 </td>
                 <td>

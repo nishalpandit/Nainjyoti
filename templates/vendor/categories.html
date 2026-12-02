@@ -1,0 +1,87 @@
+{% extends "vendor/base.html" %}
+{% load static %}
+
+{% block title %}Assam Crafts | My Categories{% endblock %}
+{% block breadcrumb %}Categories{% endblock %}
+{% block nav_categories %}active{% endblock %}
+
+{% block topbar_actions %}
+    <a href="{% url 'vendor_category_add' %}" class="btn btn-sm btn-primary me-3">
+        <i class="fa-solid fa-plus me-1"></i>Add Category
+    </a>
+{% endblock %}
+
+{% block vendor_content %}
+<div class="card shadow-sm">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h5 class="mb-0 fw-bold">My Store Categories ({{ total_categories }})</h5>
+            <small class="text-secondary">Categories created here are private to your store.</small>
+        </div>
+        <form method="get" class="d-flex flex-wrap gap-2">
+            <input type="text" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="Search categories..." style="width:210px;">
+            <select name="status" class="form-select form-select-sm" style="width:140px;">
+                <option value="">All Status</option>
+                <option value="ACTIVE" {% if status_filter == 'ACTIVE' %}selected{% endif %}>ACTIVE</option>
+                <option value="INACTIVE" {% if status_filter == 'INACTIVE' %}selected{% endif %}>INACTIVE</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-dark">Filter</button>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Image</th>
+                    <th>Name</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for cat in categories %}
+                <tr>
+                    <td class="text-secondary fw-semibold">#{{ cat.id }}</td>
+                    <td>
+                        {% if cat.image_url %}
+                            <img src="{{ cat.image_url }}" alt="{{ cat.name }}" style="width:38px;height:38px;border-radius:8px;object-fit:cover;">
+                        {% else %}
+                            <span class="badge bg-light text-secondary border"><i class="fa-solid fa-layer-group"></i></span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="fw-semibold">{{ cat.name }}</div>
+                        {% if cat.description %}
+                            <small class="text-secondary">{{ cat.description|truncatewords:10 }}</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if cat.status == 'ACTIVE' %}
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">ACTIVE</span>
+                        {% else %}
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">INACTIVE</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <a href="{% url 'vendor_category_edit' cat.id %}" class="btn btn-sm btn-outline-dark me-1">
+                            <i class="fa-solid fa-pen-to-square me-1"></i>Edit
+                        </a>
+                        <form method="post" action="{% url 'vendor_category_delete' cat.id %}" style="display:inline;" onsubmit="return confirm('Delete category {{ cat.name|escapejs }}?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash"></i></button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center py-5 text-secondary">
+                        No store categories created yet. Click <strong>Add Category</strong> to create your first category.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

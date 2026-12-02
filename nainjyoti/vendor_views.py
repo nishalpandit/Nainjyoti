@@ -210,7 +210,9 @@ def vendor_products(request):
     if status_filter and status_filter != 'ALL':
         products = products.filter(status=status_filter)
 
-    categories = Category.objects.filter(status='ACTIVE').order_by('name')
+    categories = Category.objects.filter(status='ACTIVE').filter(
+        Q(vendor=vendor) | Q(vendor__isnull=True)
+    ).order_by('name')
 
     total_count = Product.objects.filter(vendor=vendor).count()
     in_stock_count = Product.objects.filter(vendor=vendor, stock_quantity__gt=10).count()
@@ -249,7 +251,9 @@ def vendor_product_add(request):
     if not vendor:
         return redirect("login")
 
-    categories = Category.objects.filter(status='ACTIVE').order_by('name')
+    categories = Category.objects.filter(status='ACTIVE').filter(
+        Q(vendor=vendor) | Q(vendor__isnull=True)
+    ).order_by('name')
 
     if request.method == "POST":
         name = request.POST.get('name', '').strip()
@@ -272,7 +276,9 @@ def vendor_product_add(request):
             messages.error(request, "Invalid price or stock quantity value.")
             return render(request, "vendor/product-form.html", {'vendor': vendor, 'categories': categories, 'is_edit': False})
 
-        category = Category.objects.filter(id=category_id).first() if category_id and category_id.isdigit() else None
+        category = Category.objects.filter(id=category_id).filter(
+            Q(vendor=vendor) | Q(vendor__isnull=True)
+        ).first() if category_id and category_id.isdigit() else None
 
         # Auto-generate SKU if blank
         if not sku:
@@ -325,14 +331,18 @@ def vendor_product_edit(request, product_id):
         return redirect("login")
 
     product = get_object_or_404(Product, id=product_id, vendor=vendor)
-    categories = Category.objects.filter(status='ACTIVE').order_by('name')
+    categories = Category.objects.filter(status='ACTIVE').filter(
+        Q(vendor=vendor) | Q(vendor__isnull=True)
+    ).order_by('name')
 
     if request.method == "POST":
         product.name = request.POST.get('name', '').strip() or product.name
         product.sku = request.POST.get('sku', '').strip() or product.sku
         category_id = request.POST.get('category_id')
         if category_id and category_id.isdigit():
-            product.category = Category.objects.filter(id=int(category_id)).first()
+            product.category = Category.objects.filter(id=int(category_id)).filter(
+                Q(vendor=vendor) | Q(vendor__isnull=True)
+            ).first()
 
         try:
             product.price = Decimal(request.POST.get('price', str(product.price)))
@@ -886,3 +896,111 @@ def vendor_settings(request):
         return redirect("vendor_settings")
 
     return render(request, "vendor/settings.html", {'vendor': vendor})
+
+
+# =============================================================================
+# 8. Vendor Categories Management (Strictly Scoped to Owning Vendor)
+# =============================================================================
+
+def vendor_categories(request):
+    """List categories owned by the authenticated vendor only."""
+    vendor = _get_dashboard_vendor(request)
+    if not vendor:
+        return redirect("login")
+
+    search_query = request.GET.get('q', '').strip()
+    status_filter = request.GET.get('status', '').strip().upper()
+    categories_qs = Category.objects.filter(vendor=vendor).order_by('name')
+    if search_query:
+        categories_qs = categories_qs.filter(
+            Q(name__icontains=search_query) | Q(description__icontains=search_query)
+        )
+    if status_filter in ['ACTIVE', 'INACTIVE']:
+        categories_qs = categories_qs.filter(status=status_filter)
+
+    p_data = _paginate_queryset(request, categories_qs, default_page_size=10)
+    return render(request, "vendor/categories.html", {
+        'vendor': vendor,
+        'categories': p_data['page_items'],
+        'page_obj': p_data['page_obj'],
+        'paginator': p_data['paginator'],
+        'querystring': p_data['querystring'],
+        'elided_page_range': p_data['elided_page_range'],
+        'page_size': p_data['page_size'],
+        'total_categories': p_data['total_count'],
+        'search_query': search_query,
+        'status_filter': status_filter,
+    })
+
+
+def vendor_category_form(request, category_id=None):
+    """Create or edit a category owned by the authenticated vendor."""
+    vendor = _get_dashboard_vendor(request)
+    if not vendor:
+        return redirect("login")
+
+    category = None
+    if category_id:
+        category = get_object_or_404(Category, id=category_id, vendor=vendor)
+
+    if request.method == "POST":
+        name = request.POST.get('name', '').strip()
+        description = request.POST.get('description', '').strip()
+        status_val = request.POST.get('status', 'ACTIVE').strip().upper()
+        if status_val not in ['ACTIVE', 'INACTIVE']:
+            status_val = 'ACTIVE'
+
+        if not name:
+            messages.error(request, "Category name is required.")
+            return render(request, "vendor/category-form.html", {
+                'vendor': vendor,
+                'category': category,
+                'is_edit': category is not None,
+            })
+
+        dup_qs = Category.objects.filter(vendor=vendor, name__iexact=name)
+        if category:
+            dup_qs = dup_qs.exclude(id=category.id)
+        if dup_qs.exists():
+            messages.error(request, f"You already have a category named '{name}'.")
+            return render(request, "vendor/category-form.html", {
+                'vendor': vendor,
+                'category': category,
+                'is_edit': category is not None,
+            })
+
+        if not category:
+            category = Category(vendor=vendor, name=name, description=description, status=status_val)
+        else:
+            category.name = name
+            category.description = description
+            category.status = status_val
+
+        if request.FILES.get('image'):
+            category.image = request.FILES['image']
+        elif request.POST.get('remove_image') in ['1', 'true', 'on']:
+            category.image = None
+
+        category.save()
+        messages.success(request, f"Category '{category.name}' saved successfully!")
+        return redirect("vendor_categories")
+
+    return render(request, "vendor/category-form.html", {
+        'vendor': vendor,
+        'category': category,
+        'is_edit': category is not None,
+    })
+
+
+def vendor_category_delete(request, category_id):
+    """Delete a category owned by the authenticated vendor."""
+    vendor = _get_dashboard_vendor(request)
+    if not vendor:
+        return redirect("login")
+
+    if request.method == "POST":
+        category = get_object_or_404(Category, id=category_id, vendor=vendor)
+        cat_name = category.name
+        category.delete()
+        messages.success(request, f"Category '{cat_name}' deleted successfully.")
+    return redirect("vendor_categories")

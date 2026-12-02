@@ -32,7 +32,7 @@
         <select class="form-select" name="category_id">
           <option value="">Uncategorized</option>
           {% for item in categories %}
-          <option value="{{ item.id }}" {% if form_data %}{% if form_data.category_id == item.id|stringformat:'s' %}selected{% endif %}{% elif product.category_id == item.id %}selected{% endif %}>{{ item.name }} ({{ item.get_status_display }})</option>
+          <option value="{{ item.id }}" {% if form_data %}{% if form_data.category_id == item.id|stringformat:'s' %}selected{% endif %}{% elif product.category_id == item.id %}selected{% endif %}>{{ item.name }} — {% if item.vendor %}{{ item.vendor.business_name }}{% else %}Global{% endif %} ({{ item.get_status_display }})</option>
           {% endfor %}
         </select>
       </div>

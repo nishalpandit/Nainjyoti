@@ -1043,3 +1043,105 @@ class AdminDashboardCRUDTests(TestCase):
         self.assertTrue(
             VendorEarning.objects.filter(vendor=self.vendor, order=order, status='AVAILABLE').exists()
         )
+
+    def test_multivendor_category_and_product_auth_and_isolation(self):
+        self.vendor.generate_new_token()
+        vendor_a_auth = {'HTTP_AUTHORIZATION': f'Bearer {self.vendor.auth_token}'}
+
+        vendor_b_user = User.objects.create_user(username='vendor_b', password='Password@123')
+        vendor_b = VendorProfile.objects.create(
+            user=vendor_b_user,
+            business_name='Brahmaputra Crafts',
+            owner_name='Biren',
+            phone='9888877777',
+            status='APPROVED',
+        )
+        vendor_b.generate_new_token()
+        vendor_b_auth = {'HTTP_AUTHORIZATION': f'Bearer {vendor_b.auth_token}'}
+
+        # 1. Unauthenticated requests to vendor category endpoints must return 401
+        self.client.logout()
+        self.assertEqual(
+            self.client.post(
+                reverse('api_vendor_category_create'),
+                data=json.dumps({'name': 'Private Cat'}),
+                content_type='application/json',
+            ).status_code,
+            401,
+        )
+        self.assertEqual(self.client.get(reverse('api_vendor_category_list')).status_code, 401)
+
+        # 2. Vendor A creates a category -> only Vendor A sees it
+        cat_a_resp = self.client.post(
+            reverse('api_vendor_category_create'),
+            data=json.dumps({'name': 'Muga Silk', 'status': 'ACTIVE'}),
+            content_type='application/json',
+            **vendor_a_auth,
+        )
+        self.assertEqual(cat_a_resp.status_code, 201)
+        cat_a_id = cat_a_resp.json()['category']['id']
+        self.assertEqual(cat_a_resp.json()['category']['vendor_id'], self.vendor.id)
+
+        list_a = self.client.get(reverse('api_vendor_category_list'), **vendor_a_auth)
+        self.assertEqual(list_a.status_code, 200)
+        self.assertEqual([c['id'] for c in list_a.json()['categories']], [cat_a_id])
+
+        # Vendor B cannot see Vendor A's category and can create same-named category for themselves
+        list_b = self.client.get(reverse('api_vendor_category_list'), **vendor_b_auth)
+        self.assertEqual(list_b.status_code, 200)
+        self.assertEqual(list_b.json()['categories'], [])
+
+        cat_b_resp = self.client.post(
+            reverse('api_vendor_category_create'),
+            data=json.dumps({'name': 'Muga Silk', 'status': 'ACTIVE'}),
+            content_type='application/json',
+            **vendor_b_auth,
+        )
+        self.assertEqual(cat_b_resp.status_code, 201)
+        cat_b_id = cat_b_resp.json()['category']['id']
+        self.assertNotEqual(cat_a_id, cat_b_id)
+
+        # Vendor B gets 403 when trying to view/update/delete Vendor A's category
+        self.assertEqual(
+            self.client.get(reverse('api_vendor_category_detail', args=[cat_a_id]), **vendor_b_auth).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse('api_vendor_category_update', args=[cat_a_id]),
+                data=json.dumps({'name': 'Hijacked'}),
+                content_type='application/json',
+                **vendor_b_auth,
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(reverse('api_vendor_category_delete', args=[cat_a_id]), **vendor_b_auth).status_code,
+            403,
+        )
+
+        # Vendor B cannot attach Vendor A's category to Vendor B's product
+        bad_prod = self.client.post(
+            reverse('api_vendor_product_create'),
+            data=json.dumps({'name': 'Test Item', 'category_id': cat_a_id, 'price': '500.00'}),
+            content_type='application/json',
+            **vendor_b_auth,
+        )
+        self.assertEqual(bad_prod.status_code, 403)
+
+        # 3. Vendor Panel & Admin Panel isolation checks
+        self.client.force_login(vendor_b_user)
+        v_cats_page = self.client.get(reverse('vendor_categories'))
+        self.assertEqual(v_cats_page.status_code, 200)
+        self.assertEqual(
+            list(v_cats_page.context['categories']),
+            [Category.objects.get(pk=cat_b_id)],
+        )
+
+        self.client.force_login(self.admin_user)
+        admin_cats_page = self.client.get(reverse('admin_categories'), {'vendor_id': str(self.vendor.id)})
+        self.assertEqual(admin_cats_page.status_code, 200)
+        self.assertEqual(
+            [c.id for c in admin_cats_page.context['categories']],
+            [cat_a_id],
+        )

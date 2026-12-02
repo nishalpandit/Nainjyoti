@@ -526,11 +526,17 @@ def admin_dashboard(request):
 def admin_categories(request):
     """Admin Categories Management View"""
     search_query = request.GET.get("q", "").strip()
-    categories_qs = Category.objects.all().order_by('name')
+    vendor_filter = request.GET.get("vendor_id", "ALL").strip()
+    categories_qs = Category.objects.select_related('vendor').all().order_by('name')
+    if vendor_filter.upper() == "GLOBAL":
+        categories_qs = categories_qs.filter(vendor__isnull=True)
+    elif vendor_filter.isdigit():
+        categories_qs = categories_qs.filter(vendor_id=int(vendor_filter))
     if search_query:
         categories_qs = categories_qs.filter(
             Q(name__icontains=search_query) |
-            Q(description__icontains=search_query)
+            Q(description__icontains=search_query) |
+            Q(vendor__business_name__icontains=search_query)
         )
     p_data = paginate_queryset(request, categories_qs, default_page_size=10)
 
@@ -542,6 +548,8 @@ def admin_categories(request):
         "elided_page_range": p_data['elided_page_range'],
         "total_categories": p_data['total_count'],
         "search_query": search_query,
+        "vendor_filter": vendor_filter,
+        "vendors": VendorProfile.objects.order_by('business_name'),
     })
 
 
@@ -550,11 +558,14 @@ def admin_category_form(request, category_id=None):
     """Admin Category Create/Edit Form View with Image Upload & Description"""
     category = None
     if category_id:
-        category = get_object_or_404(Category, id=category_id)
+        category = get_object_or_404(Category.objects.select_related('vendor'), id=category_id)
+    vendors = VendorProfile.objects.order_by('business_name')
 
     if request.method == "POST":
         name = request.POST.get("name", "").strip()
         description = request.POST.get("description", "").strip()
+        vendor_id_raw = request.POST.get("vendor_id", "").strip()
+        selected_vendor = VendorProfile.objects.filter(id=int(vendor_id_raw)).first() if vendor_id_raw.isdigit() else None
         status_raw = request.POST.get("status", "").strip().upper()
         if status_raw in ["ACTIVE", "INACTIVE"]:
             status_val = status_raw
@@ -565,20 +576,23 @@ def admin_category_form(request, category_id=None):
             messages.error(request, "Category name is required.")
             return render(request, "admin/category-form.html", {
                 "category": category,
+                "vendors": vendors,
             })
 
-        existing_qs = Category.objects.filter(name__iexact=name)
+        existing_qs = Category.objects.filter(name__iexact=name, vendor=selected_vendor)
         if category:
             existing_qs = existing_qs.exclude(id=category.id)
         if existing_qs.exists():
             messages.error(request, f"Category with name '{name}' already exists.")
             return render(request, "admin/category-form.html", {
                 "category": category,
+                "vendors": vendors,
             })
 
         if not category:
-            category = Category(name=name, description=description, status=status_val)
+            category = Category(vendor=selected_vendor, name=name, description=description, status=status_val)
         else:
+            category.vendor = selected_vendor
             category.name = name
             category.description = description
             category.status = status_val
@@ -595,6 +609,7 @@ def admin_category_form(request, category_id=None):
 
     return render(request, "admin/category-form.html", {
         "category": category,
+        "vendors": vendors,
     })
 
 
@@ -1506,7 +1521,7 @@ def _admin_product_form_context(product=None, form_data=None):
         'product': product,
         'is_edit': product is not None,
         'vendors': VendorProfile.objects.select_related('user').order_by('business_name'),
-        'categories': Category.objects.order_by('name'),
+        'categories': Category.objects.select_related('vendor').order_by('name'),
         'product_status_choices': Product.STATUS_CHOICES,
         'form_data': form_data,
         'active_nav': 'products',
@@ -1533,6 +1548,8 @@ def admin_product_form(request, product_id=None):
         category = Category.objects.filter(pk=category_id).first() if category_id.isdigit() else None
         if not vendor:
             errors.append('Select the vendor on whose behalf this product is being added.')
+        if category and vendor and category.vendor_id not in (None, vendor.id):
+            errors.append('Selected category belongs to a different vendor.')
         if not name:
             errors.append('Product name is required.')
         if status not in dict(Product.STATUS_CHOICES):
@@ -1626,8 +1643,11 @@ def admin_products(request):
     """Admin Product Catalogue."""
     search_query = request.GET.get("q", "").strip()
     status_filter = request.GET.get("status", "ALL").upper()
+    vendor_filter = request.GET.get("vendor_id", "ALL").strip()
 
     products_qs = Product.objects.all().select_related('vendor', 'category').prefetch_related('variants').order_by('-created_at')
+    if vendor_filter.isdigit():
+        products_qs = products_qs.filter(vendor_id=int(vendor_filter))
     if search_query:
         products_qs = products_qs.filter(
             Q(name__icontains=search_query) |
@@ -1657,6 +1677,8 @@ def admin_products(request):
         "pending_count": pending_count,
         "search_query": search_query,
         "status_filter": status_filter,
+        "vendor_filter": vendor_filter,
+        "vendors": VendorProfile.objects.order_by('business_name'),
     })
 
 

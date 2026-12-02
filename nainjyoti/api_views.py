@@ -8164,13 +8164,40 @@ def _normalize_category_status(status_val):
 
 
 
+def _resolve_category_actor(request):
+    """
+    Resolve caller for category endpoints:
+    - /api/vendor/... strictly requires an APPROVED vendor token/session.
+    - /api/admin/... or staff session has admin scope.
+    - General /api/category/... requires either staff session or APPROVED vendor auth.
+    Returns (vendor, is_admin, error_response).
+    """
+    if request.path.startswith('/api/vendor/'):
+        vendor, err_resp = _require_vendor_auth(request)
+        if err_resp:
+            return None, False, err_resp
+        return vendor, False, None
+
+    if request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser):
+        return None, True, None
+
+    vendor = _get_authenticated_vendor(request)
+    if vendor:
+        return vendor, False, None
+
+    return None, False, JsonResponse({
+        "success": False,
+        "message": "Authentication required. Please provide a valid Vendor Bearer token in the 'Authorization' header."
+    }, status=401)
+
+
 @csrf_exempt
 
 def api_category_list(request):
 
     """
 
-    API: List Master Categories
+    API: List Categories (Strictly scoped to owning vendor on vendor routes)
 
     Method: GET
 
@@ -8186,9 +8213,19 @@ def api_category_list(request):
 
         return JsonResponse({"success": False, "message": "Method not allowed. Use GET."}, status=405)
 
+    vendor, is_admin, err_resp = _resolve_category_actor(request)
+    if err_resp:
+        return err_resp
 
-
-    qs = Category.objects.all()
+    qs = Category.objects.select_related('vendor').all()
+    if vendor is not None:
+        qs = qs.filter(vendor=vendor)
+    elif is_admin:
+        vendor_filter = request.GET.get("vendor_id", "").strip()
+        if vendor_filter.lower() in ["global", "admin"]:
+            qs = qs.filter(vendor__isnull=True)
+        elif vendor_filter.isdigit():
+            qs = qs.filter(vendor_id=int(vendor_filter))
 
 
 
@@ -8248,11 +8285,20 @@ def api_category_create(request):
 
         return JsonResponse({"success": False, "message": "Method not allowed. Use POST."}, status=405)
 
-
+    vendor, is_admin, err_resp = _resolve_category_actor(request)
+    if err_resp:
+        return err_resp
 
     data = _parse_request_data(request)
 
-
+    owner_vendor = vendor
+    if is_admin and data.get("vendor_id") not in [None, ""]:
+        raw_vid = str(data.get("vendor_id")).strip()
+        if not raw_vid.isdigit():
+            return JsonResponse({"success": False, "message": "Invalid 'vendor_id'."}, status=400)
+        owner_vendor = VendorProfile.objects.filter(id=int(raw_vid)).first()
+        if not owner_vendor:
+            return JsonResponse({"success": False, "message": f"Vendor with ID '{raw_vid}' not found."}, status=404)
 
     name = data.get("name", "").strip()
 
@@ -8268,7 +8314,7 @@ def api_category_create(request):
 
 
 
-    if Category.objects.filter(name__iexact=name).exists():
+    if Category.objects.filter(name__iexact=name, vendor=owner_vendor).exists():
 
         return JsonResponse({
 
@@ -8285,6 +8331,7 @@ def api_category_create(request):
     image = request.FILES.get("image")
 
     category = Category.objects.create(
+        vendor=owner_vendor,
         name=name,
         description=description,
         image=image,
@@ -8302,10 +8349,7 @@ def api_category_create(request):
         "category": category.to_dict()
 
     }, status=201)
-
-
-
-
+   
 
 @csrf_exempt
 
@@ -8323,9 +8367,11 @@ def api_category_detail(request, category_id=None, slug=None):
 
         return JsonResponse({"success": False, "message": "Method not allowed. Use GET."}, status=405)
 
+    vendor, is_admin, err_resp = _resolve_category_actor(request)
+    if err_resp:
+        return err_resp
 
-
-    category = Category.objects.filter(id=category_id).first()
+    category = Category.objects.select_related('vendor').filter(id=category_id).first()
 
     if not category:
 
@@ -8336,6 +8382,12 @@ def api_category_detail(request, category_id=None, slug=None):
             "message": f"Category with ID '{category_id}' not found."
 
         }, status=404)
+
+    if vendor is not None and category.vendor_id != vendor.id:
+        return JsonResponse({
+            "success": False,
+            "message": "Access denied. You do not have permission to view this category."
+        }, status=403)
 
 
 
@@ -8373,7 +8425,9 @@ def api_category_update(request, category_id):
 
         return JsonResponse({"success": False, "message": "Method not allowed. Use POST or PUT."}, status=405)
 
-
+    vendor, is_admin, err_resp = _resolve_category_actor(request)
+    if err_resp:
+        return err_resp
 
     category = Category.objects.filter(id=category_id).first()
 
@@ -8387,7 +8441,11 @@ def api_category_update(request, category_id):
 
         }, status=404)
 
-
+    if vendor is not None and category.vendor_id != vendor.id:
+        return JsonResponse({
+            "success": False,
+            "message": "Access denied. You do not have permission to update this category."
+        }, status=403)
 
     data = _parse_request_data(request)
 
@@ -8397,7 +8455,7 @@ def api_category_update(request, category_id):
 
         new_name = data["name"].strip()
 
-        if Category.objects.filter(name__iexact=new_name).exclude(pk=category.pk).exists():
+        if Category.objects.filter(name__iexact=new_name, vendor=category.vendor).exclude(pk=category.pk).exists():
 
             return JsonResponse({
 
@@ -8456,7 +8514,9 @@ def api_category_delete(request, category_id):
 
         return JsonResponse({"success": False, "message": "Method not allowed. Use POST or DELETE."}, status=405)
 
-
+    vendor, is_admin, err_resp = _resolve_category_actor(request)
+    if err_resp:
+        return err_resp
 
     category = Category.objects.filter(id=category_id).first()
 
@@ -8469,6 +8529,12 @@ def api_category_delete(request, category_id):
             "message": f"Category with ID '{category_id}' not found."
 
         }, status=404)
+
+    if vendor is not None and category.vendor_id != vendor.id:
+        return JsonResponse({
+            "success": False,
+            "message": "Access denied. You do not have permission to delete this category."
+        }, status=403)
 
 
 
@@ -8660,15 +8726,19 @@ def _resolve_vendor_for_product(request, data=None):
 
 
 
-def _resolve_product_category(category_id=None, category_name=None):
+def _resolve_product_category(category_id=None, category_name=None, vendor=None):
 
-    """Helper to locate or auto-link Category master"""
+    """Helper to locate or auto-link Category scoped to vendor (or global)."""
 
     if category_id:
 
         cat = Category.objects.filter(id=category_id).first()
 
         if cat:
+
+            if vendor is not None and cat.vendor_id not in (None, vendor.id):
+
+                return None
 
             return cat
 
@@ -8678,7 +8748,19 @@ def _resolve_product_category(category_id=None, category_name=None):
 
         if name_clean:
 
-            cat = Category.objects.filter(name__iexact=name_clean).first()
+            if vendor is not None:
+
+                cat = Category.objects.filter(name__iexact=name_clean).filter(
+                    Q(vendor=vendor) | Q(vendor__isnull=True)
+                ).order_by('-vendor_id').first()
+
+                if not cat:
+
+                    cat = Category.objects.create(vendor=vendor, name=name_clean, status='ACTIVE')
+
+                return cat
+
+            cat = Category.objects.filter(name__iexact=name_clean, vendor__isnull=True).first() or Category.objects.filter(name__iexact=name_clean).first()
 
             if not cat:
 
@@ -8696,29 +8778,6 @@ def _resolve_product_category(category_id=None, category_name=None):
 
 def api_product_list(request):
 
-    """
-
-    API: List Products with Advanced Filtering
-
-    Method: GET
-
-    Query Filters:
-
-      - vendor_id or vendor_code: filter by seller
-
-      - category_id or category: filter by Category master
-
-      - search: search keyword in product name, SKU, or description
-
-      - status: ACTIVE, INACTIVE, OUT_OF_STOCK
-
-      - min_price, max_price: price range filter
-
-      - in_stock: true/false (stock_quantity > 0)
-
-      - ordering: sort field (default: -created_at)
-
-    """
 
     if request.method != "GET":
 
@@ -8730,7 +8789,7 @@ def api_product_list(request):
 
 
 
-    # Strict multi-tenant vendor scoping on /api/vendor/ routes
+    # Strict multi-tenant vendor scoping on /api/vendor/ routes8
 
     if request.path.startswith('/api/vendor/'):
 
@@ -9046,7 +9105,16 @@ def api_product_create(request):
 
     cat_name = data.get("category")
 
-    category = _resolve_product_category(category_id=cat_id, category_name=cat_name)
+    if cat_id and request.path.startswith('/api/vendor/'):
+        raw_cat = Category.objects.filter(id=cat_id).first()
+        if raw_cat and raw_cat.vendor_id not in (None, vendor.id):
+            return JsonResponse({"success": False, "message": "Access denied. Selected category belongs to another vendor."}, status=403)
+
+    category = _resolve_product_category(
+        category_id=cat_id,
+        category_name=cat_name,
+        vendor=vendor if request.path.startswith('/api/vendor/') else None,
+    )
 
 
 
@@ -9513,7 +9581,13 @@ def api_product_update(request, product_id):
 
         cat_name = data.get("category")
 
-        category = _resolve_product_category(category_id=cat_id, category_name=cat_name)
+        scoped_vendor = product.vendor if request.path.startswith('/api/vendor/') else None
+        if cat_id and scoped_vendor is not None:
+            raw_cat = Category.objects.filter(id=cat_id).first()
+            if raw_cat and raw_cat.vendor_id not in (None, scoped_vendor.id):
+                return JsonResponse({"success": False, "message": "Access denied. Selected category belongs to another vendor."}, status=403)
+
+        category = _resolve_product_category(category_id=cat_id, category_name=cat_name, vendor=scoped_vendor)
 
         if category:
 

@@ -85,6 +85,17 @@
                 </div>
 
                 <div class="col-12">
+                  <label class="form-label fw-semibold" for="vendor_id">Category Owner / Scope</label>
+                  <select class="form-select" id="vendor_id" name="vendor_id">
+                    <option value="" {% if not category or not category.vendor_id %}selected{% endif %}>Global / Admin Master Category (Available to All Vendors)</option>
+                    {% for seller in vendors %}
+                      <option value="{{ seller.id }}" {% if category and category.vendor_id == seller.id %}selected{% endif %}>Vendor Only: {{ seller.business_name }} ({{ seller.vendor_code }})</option>
+                    {% endfor %}
+                  </select>
+                  <div class="form-text">Vendor-scoped categories are visible only to that vendor.</div>
+                </div>
+
+                <div class="col-12">
                   <label class="form-label fw-semibold" for="status">Category Status</label>
                   <select class="form-select form-select-lg" id="status" name="status">
                     <option value="ACTIVE" {% if not category or category.status == 'ACTIVE' %}selected{% endif %}>ACTIVE (Visible for Product Listings)</option>

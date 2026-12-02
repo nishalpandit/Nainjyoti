@@ -229,6 +229,9 @@ API for Vendor Create Category
 url: http://192.168.1.52:8000/api/vendor/category/create/
 method: POST
 
+headers:
+Authorization: Bearer <vendor_token>
+
 params:
 name: Handicrafts & Handlooms
 status: ACTIVE
@@ -239,14 +242,22 @@ response:
   "message": "Category created successfully",
   "category": {
     "id": 8,
+    "vendor_id": 6,
+    "vendor_name": "Kashmir Pashmina & Crafts",
     "name": "Handicrafts & Handlooms",
-    "status": "ACTIVE"
+    "description": "",
+    "image_url": null,
+    "status": "ACTIVE",
+    "products_count": 0
   }
 }
 
 API for Vendor List Categories
 url: http://192.168.1.52:8000/api/vendor/category/list/
 method: GET
+
+headers:
+Authorization: Bearer <vendor_token>
 
 params:
 status: ACTIVE (optional, filter by ACTIVE or INACTIVE)
@@ -255,32 +266,17 @@ search: Handicrafts (optional, search by name)
 response:
 {
   "success": true,
-  "count": 5,
+  "count": 1,
   "categories": [
     {
       "id": 8,
+      "vendor_id": 6,
+      "vendor_name": "Kashmir Pashmina & Crafts",
       "name": "Handicrafts & Handlooms",
-      "status": "ACTIVE"
-    },
-    {
-      "id": 1,
-      "name": "Fashion & Textiles",
-      "status": "ACTIVE"
-    },
-    {
-      "id": 2,
-      "name": "Electronics & Appliances",
-      "status": "ACTIVE"
-    },
-    {
-      "id": 4,
-      "name": "Handcrafted Silk Sarees",
-      "status": "ACTIVE"
-    },
-    {
-      "id": 7,
-      "name": "Handmade Wooden Carvings",
-      "status": "ACTIVE"
+      "description": "",
+      "image_url": null,
+      "status": "ACTIVE",
+      "products_count": 0
     }
   ]
 }
@@ -288,6 +284,9 @@ response:
 API for Vendor Get Category Details
 url: http://192.168.1.52:8000/api/vendor/category/detail/8/
 method: GET
+
+headers:
+Authorization: Bearer <vendor_token>
 
 params:
 none
@@ -297,6 +296,8 @@ response:
   "success": true,
   "category": {
     "id": 8,
+    "vendor_id": 6,
+    "vendor_name": "Kashmir Pashmina & Crafts",
     "name": "Handicrafts & Handlooms",
     "status": "ACTIVE"
   }
@@ -305,6 +306,9 @@ response:
 API for Vendor Update Category
 url: http://192.168.1.52:8000/api/vendor/category/update/8/
 method: POST
+
+headers:
+Authorization: Bearer <vendor_token>
 
 params:
 name: Handicrafts & Handlooms
@@ -316,6 +320,8 @@ response:
   "message": "Category updated successfully",
   "category": {
     "id": 8,
+    "vendor_id": 6,
+    "vendor_name": "Kashmir Pashmina & Crafts",
     "name": "Handicrafts & Handlooms",
     "status": "INACTIVE"
   }
@@ -324,6 +330,9 @@ response:
 API for Vendor Delete Category
 url: http://192.168.1.52:8000/api/vendor/category/delete/8/
 method: POST
+
+headers:
+Authorization: Bearer <vendor_token>
 
 params:
 none

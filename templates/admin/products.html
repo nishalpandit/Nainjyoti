@@ -41,6 +41,12 @@
               <option value="OUT_OF_STOCK" {% if status_filter == 'OUT_OF_STOCK' %}selected{% endif %}>Out of stock</option>
               <option value="INACTIVE" {% if status_filter == 'INACTIVE' %}selected{% endif %}>Inactive / Rejected</option>
             </select>
+            <select class="form-select" name="vendor_id" onchange="this.form.submit()">
+              <option value="ALL" {% if vendor_filter == 'ALL' or not vendor_filter %}selected{% endif %}>All vendors</option>
+              {% for seller in vendors %}
+                <option value="{{ seller.id }}" {% if vendor_filter == seller.id|stringformat:'s' %}selected{% endif %}>{{ seller.business_name }}</option>
+              {% endfor %}
+            </select>
             <button class="btn btn-outline-secondary" type="submit"><i class="fa-solid fa-filter me-2"></i>Filter</button>
           </form>
           <div class="d-flex align-items-center gap-3">

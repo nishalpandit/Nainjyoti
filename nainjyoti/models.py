@@ -613,7 +613,9 @@ class Category(models.Model):
 
 
 
-    name = models.CharField(max_length=150, unique=True)
+    vendor = models.ForeignKey(VendorProfile, on_delete=models.CASCADE, related_name='categories', null=True, blank=True)
+
+    name = models.CharField(max_length=150)
 
     description = models.TextField(blank=True, default='')
 
@@ -667,6 +669,10 @@ class Category(models.Model):
         return {
 
             'id': self.id,
+
+            'vendor_id': self.vendor_id,
+
+            'vendor_name': self.vendor.business_name if self.vendor else None,
 
             'name': self.name,
 
