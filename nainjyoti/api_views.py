@@ -6447,6 +6447,26 @@ def api_product_variant_list(request, product_id):
     }, status=200)
 
 
+def _collect_unique_variant_files(request):
+    """Collect uploaded variant image files once, deduplicating identical file parts."""
+    files = []
+    seen = set()
+    if not hasattr(request, 'FILES'):
+        return files
+    candidates = list(request.FILES.getlist('images'))
+    for key in ('image', 'variant_image'):
+        single = request.FILES.get(key)
+        if single:
+            candidates.insert(0, single)
+    for f in candidates:
+        sig = (getattr(f, 'name', None), getattr(f, 'size', None))
+        if sig in seen:
+            continue
+        seen.add(sig)
+        files.append(f)
+    return files
+
+
 @csrf_exempt
 def api_product_variant_create(request, product_id):
     """Create a product variant or multiple size variants by color as the owning vendor or an administrator."""
@@ -6482,12 +6502,7 @@ def api_product_variant_create(request, product_id):
             return JsonResponse({"success": False, "message": "Field 'is_active' must be true or false."}, status=400)
 
     # Collect uploaded image files (supports multiple images via 'images' or single via 'image')
-    uploaded_files = []
-    if hasattr(request, 'FILES'):
-        uploaded_files = list(request.FILES.getlist('images'))
-        single_file = request.FILES.get('image')
-        if single_file and single_file not in uploaded_files:
-            uploaded_files.insert(0, single_file)
+    uploaded_files = _collect_unique_variant_files(request)
 
     # CASE A: Multiple sizes provided 1 by 1
     if sizes_list and len(sizes_list) > 0:
@@ -6557,10 +6572,8 @@ def api_product_variant_create(request, product_id):
                     is_active=is_active,
                 )
 
-                # Set primary image if files uploaded
-                if uploaded_files:
-                    v.image = uploaded_files[0]
-                else:
+                # Set primary image only when not using gallery upload (gallery sets shared path below)
+                if not uploaded_files:
                     _variant_image_from_request(request, data, v)
 
                 v.save()
@@ -6578,16 +6591,23 @@ def api_product_variant_create(request, product_id):
                         reason=f'Initial stock for {v.title}',
                     )
 
-            # Save all uploaded gallery images
+            # Save each uploaded gallery image once and link primary path without duplicating files
             if uploaded_files:
+                first_gallery = None
                 for idx, img_file in enumerate(uploaded_files):
-                    ProductVariantImage.objects.create(
+                    g = ProductVariantImage.objects.create(
                         product=product,
                         variant=created_variants[0] if created_variants else None,
                         color=color,
                         image=img_file,
                         display_order=idx,
                     )
+                    if first_gallery is None:
+                        first_gallery = g
+                if first_gallery:
+                    for cv in created_variants:
+                        cv.image = first_gallery.image.name
+                        cv.save(update_fields=['image'])
 
         if not created_variants:
             return JsonResponse({"success": False, "message": "No valid sizes provided. Please add at least one size."}, status=400)
@@ -6643,23 +6663,27 @@ def api_product_variant_create(request, product_id):
             is_active=is_active,
         )
 
-        if uploaded_files:
-            variant.image = uploaded_files[0]
-        else:
+        if not uploaded_files:
             _variant_image_from_request(request, data, variant)
 
         variant.save()
 
-        # Save all uploaded files to gallery
+        # Save each uploaded file once to gallery and share the stored path on variant.image
         if uploaded_files:
+            first_gallery = None
             for idx, img_file in enumerate(uploaded_files):
-                ProductVariantImage.objects.create(
+                g = ProductVariantImage.objects.create(
                     product=product,
                     variant=variant,
                     color=color,
                     image=img_file,
                     display_order=idx,
                 )
+                if first_gallery is None:
+                    first_gallery = g
+            if first_gallery:
+                variant.image = first_gallery.image.name
+                variant.save(update_fields=['image'])
 
         if variant.stock_quantity > 0:
             StockLog.objects.create(
@@ -6811,25 +6835,26 @@ def api_product_variant_update(request, variant_id):
         variant.is_active = is_active
 
     # Collect uploaded files (supports multiple images via 'images' or single via 'image')
-    uploaded_files = []
-    if hasattr(request, 'FILES'):
-        uploaded_files = list(request.FILES.getlist('images'))
-        single_file = request.FILES.get('image')
-        if single_file and single_file not in uploaded_files:
-            uploaded_files.insert(0, single_file)
+    uploaded_files = _collect_unique_variant_files(request)
 
     if str(data.get('remove_image', '')).strip().lower() in ['true', '1', 'yes']:
         variant.image = None
+        ProductVariantImage.objects.filter(variant=variant).delete()
     elif uploaded_files:
-        variant.image = uploaded_files[0]
+        existing_max = ProductVariantImage.objects.filter(variant=variant).count()
+        first_gallery = None
         for idx, img_file in enumerate(uploaded_files):
-            ProductVariantImage.objects.create(
+            g = ProductVariantImage.objects.create(
                 product=variant.product,
                 variant=variant,
                 color=variant.color,
                 image=img_file,
-                display_order=idx,
+                display_order=existing_max + idx,
             )
+            if first_gallery is None:
+                first_gallery = g
+        if first_gallery and not variant.image:
+            variant.image = first_gallery.image.name
     else:
         _variant_image_from_request(request, data, variant)
 
@@ -6984,7 +7009,28 @@ def api_product_variant_image_delete(request, image_id):
         if not is_admin and (not vendor or img.product.vendor_id != vendor.id):
             return JsonResponse({"success": False, "message": "Permission denied."}, status=403)
 
+    deleted_name = img.image.name if img.image else ''
+    deleted_base = deleted_name.rsplit('/', 1)[-1] if deleted_name else ''
+    product = img.product
+    color = img.color
+    linked_variant_id = img.variant_id
     img.delete()
+
+    # Keep variant.image in sync with remaining gallery images (handles legacy duplicates too)
+    affected_variants = ProductVariant.objects.filter(product=product)
+    if color:
+        affected_variants = affected_variants.filter(Q(id=linked_variant_id) | Q(color__iexact=color))
+    elif linked_variant_id:
+        affected_variants = affected_variants.filter(id=linked_variant_id)
+
+    for v in affected_variants:
+        v_img_name = v.image.name if v.image else ''
+        v_img_base = v_img_name.rsplit('/', 1)[-1] if v_img_name else ''
+        if v_img_name and (v_img_name == deleted_name or (deleted_base and v_img_base == deleted_base)):
+            next_gallery = v._gallery_images_qs().first()
+            v.image = next_gallery.image.name if next_gallery else None
+            v.save(update_fields=['image'])
+
     return JsonResponse({"success": True, "message": "Variant image deleted successfully."}, status=200)
 
 

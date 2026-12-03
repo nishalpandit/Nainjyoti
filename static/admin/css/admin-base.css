@@ -27,9 +27,12 @@ body {
   width: 250px;
   background: #192b23;
   color: white;
-  padding: 21px 14px;
+  padding: 21px 14px 0;
   z-index: 5;
   overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #52665a transparent;
 }
 
 
@@ -87,7 +90,7 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #bdc9c0;
+  color: #c6d2c9;
   text-decoration: none;
   padding: 9px 12px;
   border-radius: 7px;
@@ -118,9 +121,12 @@ body {
 }
 
 .side-bottom {
+  position: sticky;
+  bottom: -1px;
+  margin: 18px -14px 0;
+  padding: 15px 14px 18px;
+  background: #192b23;
   border-top: 1px solid #35473e;
-  padding: 15px 7px 0;
-  margin-top: 20px;
 }
 
 .admin-chip {
@@ -166,6 +172,22 @@ body {
 .workspace {
   margin-left: 250px;
   min-height: 100vh;
+  min-width: 0;
+  width: calc(100% - 250px);
+  overflow-x: clip;
+}
+
+.main,
+.main > *,
+.main .row > *,
+.main .card,
+.main section {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.main .table-responsive {
+  max-width: 100%;
 }
 
 .topbar {
@@ -380,10 +402,11 @@ footer img.brightcode-logo {
 
 @media (max-width: 1000px) {
   .sidebar {
-    width: 210px;
+    width: 220px;
   }
   .workspace {
-    margin-left: 210px;
+    margin-left: 220px;
+    width: calc(100% - 220px);
   }
   .main {
     padding: 24px 20px;
@@ -395,8 +418,8 @@ footer img.brightcode-logo {
 
 @media (max-width: 700px) {
   .sidebar {
-    width: 58px;
-    padding: 14px 6px;
+    width: 68px;
+    padding: 14px 6px 0;
   }
   
 .brand-logo {
@@ -424,10 +447,21 @@ footer img.brightcode-logo {
     padding: 11px 5px;
   }
   .sidebar nav a i {
+    flex: 0 0 18px;
+  }
+  .side-bottom {
+    margin: 16px -6px 0;
+    padding: 12px 6px 14px;
+  }
+  .admin-chip {
+    justify-content: center;
+  }
+  .sidebar nav a i {
     font-size: 14px;
   }
   .workspace {
-    margin-left: 58px;
+    margin-left: 68px;
+    width: calc(100% - 68px);
   }
   .main {
     padding: 20px 12px;
@@ -448,6 +482,15 @@ footer img.brightcode-logo {
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+@media (max-width: 380px) {
+  .sidebar { width: 56px; padding-inline: 4px; }
+  .side-bottom { margin-inline: -4px; padding-inline: 4px; }
+  .workspace { margin-left: 56px; }
+  .workspace { width: calc(100% - 56px); }
+  .main { padding-inline: 9px; }
+  .topbar { padding-inline: 10px; }
 }
 
 /* =========================================================================

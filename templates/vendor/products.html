@@ -1116,8 +1116,14 @@
             singleEditCard.classList.remove('d-none');
             btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk me-1"></i>Update Variant`;
 
-            // Existing images gallery
-            if (variant.images && variant.images.length > 0) {
+            // Existing images gallery (prefer real gallery_images IDs for delete endpoint)
+            if (variant.gallery_images && variant.gallery_images.length > 0) {
+                variant.gallery_images.forEach(g => {
+                    if (g && g.image_url) {
+                        vendorExistingImages.push({ id: g.id, image_url: g.image_url });
+                    }
+                });
+            } else if (variant.images && variant.images.length > 0) {
                 variant.images.forEach((imgUrl, i) => {
                     vendorExistingImages.push({ id: `existing_${i}`, image_url: imgUrl });
                 });

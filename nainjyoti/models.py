@@ -1289,22 +1289,25 @@ class ProductVariant(models.Model):
         return commission_amount_for(self.effective_price)
 
 
-    @property
-    def all_images(self):
-        urls = []
-        if self.image:
-            url = self.image_url
-            if url and url not in urls:
-                urls.append(url)
+    def _gallery_images_qs(self):
         from django.db.models import Q
         q = Q(variant=self)
         if self.color:
             q |= (Q(product=self.product) & Q(color__iexact=self.color))
-        gallery = ProductVariantImage.objects.filter(q).distinct().order_by('display_order', 'id')
+        return ProductVariantImage.objects.filter(q).distinct().order_by('display_order', 'id')
+
+    @property
+    def all_images(self):
+        urls = []
+        gallery = self._gallery_images_qs()
         for g in gallery:
             u = g.image_url
             if u and u not in urls:
                 urls.append(u)
+        if self.image:
+            url = self.image_url
+            if url and url not in urls:
+                urls.append(url)
         if not urls and self.product and self.product.image_url:
             urls.append(self.product.image_url)
         return urls
@@ -1314,6 +1317,7 @@ class ProductVariant(models.Model):
         sale_price = float(self.discount_price) if self.discount_price is not None else (
             float(self.product.discount_price) if self.product.discount_price is not None else None
         )
+        gallery_list = [g.to_dict() for g in self._gallery_images_qs()]
         return {
             'id': self.id,
             'product_id': self.product.id,
@@ -1335,6 +1339,7 @@ class ProductVariant(models.Model):
             'in_stock': self.stock_quantity > 0,
             'image_url': self.image_url,
             'images': self.all_images,
+            'gallery_images': gallery_list,
             'is_active': self.is_active,
         }
 

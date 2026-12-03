@@ -25,11 +25,15 @@ body {
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
-  width: 246px;
+  width: 250px;
   background: #17251f;
   color: #fff;
-  padding: 25px 16px;
+  padding: 22px 15px;
   z-index: 10;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #52665a transparent;
 }
 
 .brand {
@@ -62,7 +66,7 @@ body {
 }
 
 .sidebar a {
-  color: #b8c5ba;
+  color: #c6d2c9;
   text-decoration: none;
   display: flex;
   align-items: center;
@@ -80,28 +84,54 @@ body {
 }
 
 .sidebar a.active {
-  background: #34483b;
-  color: #e5f0d6;
+  background: #344b3d;
+  color: #f3f8ef;
   box-shadow: none;
 }
 
 .sidebar a i {
   width: 18px;
   text-align: center;
+  flex: 0 0 18px;
+  color: #a9bbaa;
 }
 
 .side-bottom {
-  position: absolute;
-  bottom: 20px;
-  left: 15px;
-  right: 15px;
+  position: sticky;
+  bottom: -22px;
+  margin: 24px -15px -22px;
+  padding: 14px 15px 22px;
+  background: #17251f;
   border-top: 1px solid #33443a;
-  padding-top: 14px;
+}
+
+.side-bottom a {
+  color: #c6d2c9;
+}
+
+.side-bottom a[style*="ef4444"] {
+  color: #ff7777 !important;
 }
 
 .workspace {
-  margin-left: 246px;
+  margin-left: 250px;
   min-height: 100vh;
+  min-width: 0;
+  width: calc(100% - 250px);
+  overflow-x: clip;
+}
+
+.main,
+.main > *,
+.main .row > *,
+.main .card,
+.main section {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.main .table-responsive {
+  max-width: 100%;
 }
 
 .topbar {
@@ -340,24 +370,15 @@ footer {
 
 @media (max-width: 900px) {
   .sidebar {
-    width: 70px;
-    padding: 18px 8px;
+    width: 220px;
+    padding: 20px 12px;
   }
   .brand {
-    padding: 3px 9px 25px;
-  }
-  .brand-name,
-  .nav-label,
-  .sidebar a span,
-  .side-bottom .logout-text {
-    display: none;
-  }
-  .sidebar a {
-    justify-content: center;
-    padding: 12px;
+    padding: 3px 9px 24px;
   }
   .workspace {
-    margin-left: 70px;
+    margin-left: 220px;
+    width: calc(100% - 220px);
   }
   .main {
     padding: 28px 22px;
@@ -369,10 +390,36 @@ footer {
 
 @media (max-width: 600px) {
   .sidebar {
+    width: 68px;
+    padding: 16px 7px;
+  }
+  .brand {
+    justify-content: center;
+    padding: 3px 0 22px;
+  }
+  .brand-name,
+  .nav-label,
+  .sidebar a span {
     display: none;
   }
+  .sidebar > a:not(.brand) {
+    justify-content: center;
+    padding: 12px 8px;
+  }
+  .sidebar a i {
+    flex-basis: auto;
+  }
+  .side-bottom {
+    margin: 18px -7px -16px;
+    padding: 12px 7px 16px;
+  }
+  .side-bottom a {
+    justify-content: center;
+    padding: 11px 8px;
+  }
   .workspace {
-    margin: 0;
+    margin-left: 68px;
+    width: calc(100% - 68px);
   }
   .topbar {
     height: 60px;
@@ -392,6 +439,15 @@ footer {
     width: 100%;
     justify-content: center;
   }
+}
+
+@media (max-width: 380px) {
+  .sidebar { width: 56px; padding-inline: 5px; }
+  .workspace { margin-left: 56px; }
+  .workspace { width: calc(100% - 56px); }
+  .side-bottom { margin-inline: -5px; padding-inline: 5px; }
+  .topbar { padding-inline: 10px; }
+  .main { padding-inline: 10px; }
 }
 
 /* =============================================================================

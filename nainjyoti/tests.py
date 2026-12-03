@@ -1145,3 +1145,57 @@ class AdminDashboardCRUDTests(TestCase):
             [c.id for c in admin_cats_page.context['categories']],
             [cat_a_id],
         )
+
+    def test_vendor_variant_single_image_upload_gallery_ids_and_delete(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self.vendor.generate_new_token()
+        vendor_auth = {'HTTP_AUTHORIZATION': f'Bearer {self.vendor.auth_token}'}
+        product = Product.objects.create(
+            vendor=self.vendor,
+            category=self.category,
+            name='Silk Stole',
+            price=Decimal('1200.00'),
+            stock_quantity=0,
+            status='ACTIVE',
+            is_approved=True,
+        )
+
+        # Upload 1 image -> must produce 1 image URL and 1 gallery_images entry with real DB ID
+        img1 = SimpleUploadedFile('stole1.jpg', b'fake-jpeg-bytes-1', content_type='image/jpeg')
+        create_resp = self.client.post(
+            reverse('api_vendor_product_variant_create', args=[product.id]),
+            data={'title': 'Crimson', 'color': 'Crimson', 'price': '1200.00', 'stock_quantity': 5, 'images': img1},
+            **vendor_auth,
+        )
+        self.assertEqual(create_resp.status_code, 201)
+        var_data = create_resp.json()['variant']
+        self.assertEqual(len(var_data['images']), 1)
+        self.assertEqual(len(var_data['gallery_images']), 1)
+        gallery_id_1 = var_data['gallery_images'][0]['id']
+        variant_id = var_data['id']
+
+        # Update with 1 more image -> must append 1 image (total 2), not duplicate
+        img2 = SimpleUploadedFile('stole2.jpg', b'fake-jpeg-bytes-2', content_type='image/jpeg')
+        upd_resp = self.client.post(
+            reverse('api_vendor_product_variant_update', args=[variant_id]),
+            data={'stock_quantity': 7, 'images': img2},
+            **vendor_auth,
+        )
+        self.assertEqual(upd_resp.status_code, 200)
+        upd_var = upd_resp.json()['variant']
+        self.assertEqual(len(upd_var['images']), 2)
+        self.assertEqual(len(upd_var['gallery_images']), 2)
+
+        # Delete first gallery image using its real gallery_images[0].id
+        del_resp = self.client.delete(
+            reverse('api_vendor_variant_image_delete', args=[gallery_id_1]),
+            **vendor_auth,
+        )
+        self.assertEqual(del_resp.status_code, 200)
+
+        detail_resp = self.client.get(reverse('api_vendor_product_variant_detail', args=[variant_id]), **vendor_auth)
+        self.assertEqual(detail_resp.status_code, 200)
+        det_var = detail_resp.json()['variant']
+        self.assertEqual(len(det_var['images']), 1)
+        self.assertEqual(len(det_var['gallery_images']), 1)
