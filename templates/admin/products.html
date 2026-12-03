@@ -662,10 +662,11 @@
       });
 
       filtered.forEach(v => {
-        const imgCount = (v.images && v.images.length > 0) ? v.images.length : (v.image_url ? 1 : 0);
-        const thumbHtml = v.image_url 
+        const firstImg = (v.images && v.images.length > 0) ? (v.images[0].image_url || v.images[0]) : null;
+        const imgCount = (v.images && v.images.length > 0) ? v.images.length : 0;
+        const thumbHtml = firstImg 
           ? `<div class="position-relative d-inline-block" style="width:40px;height:40px;">
-               <img src="${v.image_url}" alt="${v.title}" style="width:40px;height:40px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;">
+               <img src="${firstImg}" alt="${v.title}" style="width:40px;height:40px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;">
                ${imgCount > 1 ? `<span class="badge bg-dark position-absolute bottom-0 end-0 m-0" style="font-size:9px;opacity:0.85;padding:1px 3px;">+${imgCount - 1}</span>` : ''}
              </div>`
           : `<div style="width:40px;height:40px;background:#f1f5f9;border-radius:6px;display:grid;place-items:center;color:#94a3b8;"><i class="fa-solid fa-tag"></i></div>`;
@@ -1046,19 +1047,15 @@
         singleEditCard.classList.remove('d-none');
         btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk me-1"></i>Update Variant`;
 
-        // Existing images gallery (prefer real gallery_images IDs for delete endpoint)
-        if (variant.gallery_images && variant.gallery_images.length > 0) {
-          variant.gallery_images.forEach(g => {
-            if (g && g.image_url) {
-              adminExistingImages.push({ id: g.id, image_url: g.image_url });
+        // Existing images gallery (reads unified images array of {id, image_url})
+        if (variant.images && variant.images.length > 0) {
+          variant.images.forEach((item, i) => {
+            if (item && typeof item === 'object' && item.image_url) {
+              adminExistingImages.push({ id: item.id !== null ? item.id : `existing_${i}`, image_url: item.image_url });
+            } else if (typeof item === 'string') {
+              adminExistingImages.push({ id: `existing_${i}`, image_url: item });
             }
           });
-        } else if (variant.images && variant.images.length > 0) {
-          variant.images.forEach((imgUrl, i) => {
-            adminExistingImages.push({ id: `existing_${i}`, image_url: imgUrl });
-          });
-        } else if (variant.image_url) {
-          adminExistingImages.push({ id: 'primary', image_url: variant.image_url });
         }
         renderAdminImagesGallery();
       } else {

@@ -49,10 +49,10 @@ from .models import (
 )
 
 
-def _customer_variant_dict(variant, commission_rate=None):
+def _customer_variant_dict(variant, commission_rate=None, request=None):
     """Serialize a variant with customer-payable prices in the standard price fields."""
     rate = commission_rate if commission_rate is not None else CommissionSetting.current_rate()
-    data = variant.to_dict()
+    data = variant.to_dict(request=request)
     base_regular = variant.price if variant.price is not None else variant.product.price
     if variant.discount_price is not None:
         base_discount = variant.discount_price
@@ -2976,7 +2976,7 @@ def api_user_product_detail(request, product_id):
 
     variants = [
 
-        _customer_variant_dict(v, commission_rate)
+        _customer_variant_dict(v, commission_rate, request=request)
 
         for v in product.variants.filter(is_active=True).order_by('id')
 
@@ -3228,7 +3228,7 @@ def api_user_product_variants(request, product_id):
 
         "commission_rate_percent": float(commission_rate),
 
-        "variants": [_customer_variant_dict(variant, commission_rate) for variant in variants],
+        "variants": [_customer_variant_dict(variant, commission_rate, request=request) for variant in variants],
 
     }, status=200)
 
@@ -3290,7 +3290,7 @@ def api_user_variant_detail(request, variant_id):
 
         "success": True,
 
-        "variant": _customer_variant_dict(variant, commission_rate),
+        "variant": _customer_variant_dict(variant, commission_rate, request=request),
 
     }, status=200)
 
@@ -6420,30 +6420,12 @@ def api_product_variant_list(request, product_id):
 
     variants = list(product.variants.all().order_by('id'))
 
-    color_groups = {}
-    for v in variants:
-        c = v.color.strip() if v.color else 'Default'
-        if c not in color_groups:
-            color_groups[c] = {
-                'color': c,
-                'images': [],
-                'variants': [],
-                'total_stock': 0,
-            }
-        vd = v.to_dict()
-        color_groups[c]['variants'].append(vd)
-        color_groups[c]['total_stock'] += (v.stock_quantity or 0)
-        for img in vd.get('images', []):
-            if img not in color_groups[c]['images']:
-                color_groups[c]['images'].append(img)
-
     return JsonResponse({
         "success": True,
         "product_id": product.id,
         "product_name": product.name,
         "total_variants": len(variants),
-        "variants": [variant.to_dict() for variant in variants],
-        "color_groups": list(color_groups.values()),
+        "variants": [variant.to_dict(request=request) for variant in variants],
     }, status=200)
 
 
@@ -6617,7 +6599,7 @@ def api_product_variant_create(request, product_id):
             "success": True,
             "message": f"Successfully created {len(created_variants)} variant(s) for '{color or base_title}'.",
             "created_count": len(created_variants),
-            "variants": [v.to_dict() for v in created_variants],
+            "variants": [v.to_dict(request=request) for v in created_variants],
             "product_stock_quantity": product.stock_quantity,
         }, status=201)
 
@@ -6701,7 +6683,7 @@ def api_product_variant_create(request, product_id):
     return JsonResponse({
         "success": True,
         "message": "Product variant created successfully",
-        "variant": variant.to_dict(),
+        "variant": variant.to_dict(request=request),
         "product_stock_quantity": product.stock_quantity,
     }, status=201)
 
@@ -6726,7 +6708,7 @@ def api_product_variant_detail(request, variant_id):
 
         return error
 
-    return JsonResponse({"success": True, "variant": variant.to_dict()}, status=200)
+    return JsonResponse({"success": True, "variant": variant.to_dict(request=request)}, status=200)
 
 
 
@@ -6853,7 +6835,7 @@ def api_product_variant_update(request, variant_id):
             )
             if first_gallery is None:
                 first_gallery = g
-        if first_gallery and not variant.image:
+        if first_gallery:
             variant.image = first_gallery.image.name
     else:
         _variant_image_from_request(request, data, variant)
@@ -6955,7 +6937,7 @@ def api_product_variant_update(request, variant_id):
     return JsonResponse({
         "success": True,
         "message": msg,
-        "variant": variant.to_dict(),
+        "variant": variant.to_dict(request=request),
         "created_extras_count": len(created_extras),
         "product_stock_quantity": variant.product.stock_quantity,
     }, status=200)
@@ -9379,7 +9361,7 @@ def api_product_detail(request, product_id):
 
         'available_materials': sorted({variant.material for variant in variants if variant.material}),
 
-        'variants': [variant.to_dict() for variant in variants],
+        'variants': [variant.to_dict(request=request) for variant in variants],
 
     })
 
@@ -10110,7 +10092,7 @@ def api_stock_list(request):
 
             "variant_count": prod.active_variant_count,
 
-            "variants": [variant.to_dict() for variant in prod.variants.all().order_by('id')],
+            "variants": [variant.to_dict(request=request) for variant in prod.variants.all().order_by('id')],
 
             "low_stock_threshold": prod.low_stock_threshold,
 
@@ -10406,7 +10388,7 @@ def api_stock_update(request, product_id):
 
         "product": product.to_dict(),
 
-        "variant": variant.to_dict() if variant else None,
+        "variant": variant.to_dict(request=request) if variant else None,
 
         "log": stock_log.to_dict()
 

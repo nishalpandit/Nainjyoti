@@ -1171,9 +1171,19 @@ class AdminDashboardCRUDTests(TestCase):
         self.assertEqual(create_resp.status_code, 201)
         var_data = create_resp.json()['variant']
         self.assertEqual(len(var_data['images']), 1)
-        self.assertEqual(len(var_data['gallery_images']), 1)
-        gallery_id_1 = var_data['gallery_images'][0]['id']
+        self.assertNotIn('gallery_images', var_data)
+        self.assertNotIn('image_url', var_data)
+        self.assertTrue(var_data['images'][0]['image_url'].startswith('http://testserver/media/'))
+        gallery_id_1 = var_data['images'][0]['id']
         variant_id = var_data['id']
+
+        # List variants must not include bloated color_groups duplication
+        list_resp = self.client.get(
+            reverse('api_vendor_product_variant_list', args=[product.id]),
+            **vendor_auth,
+        )
+        self.assertEqual(list_resp.status_code, 200)
+        self.assertNotIn('color_groups', list_resp.json())
 
         # Update with 1 more image -> must append 1 image (total 2), not duplicate
         img2 = SimpleUploadedFile('stole2.jpg', b'fake-jpeg-bytes-2', content_type='image/jpeg')
@@ -1185,9 +1195,9 @@ class AdminDashboardCRUDTests(TestCase):
         self.assertEqual(upd_resp.status_code, 200)
         upd_var = upd_resp.json()['variant']
         self.assertEqual(len(upd_var['images']), 2)
-        self.assertEqual(len(upd_var['gallery_images']), 2)
+        self.assertTrue(all(item['image_url'].startswith('http://testserver/media/') for item in upd_var['images']))
 
-        # Delete first gallery image using its real gallery_images[0].id
+        # Delete first gallery image using its real images[0].id
         del_resp = self.client.delete(
             reverse('api_vendor_variant_image_delete', args=[gallery_id_1]),
             **vendor_auth,
@@ -1198,4 +1208,3 @@ class AdminDashboardCRUDTests(TestCase):
         self.assertEqual(detail_resp.status_code, 200)
         det_var = detail_resp.json()['variant']
         self.assertEqual(len(det_var['images']), 1)
-        self.assertEqual(len(det_var['gallery_images']), 1)

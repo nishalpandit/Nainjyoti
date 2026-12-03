@@ -1299,25 +1299,52 @@ class ProductVariant(models.Model):
     @property
     def all_images(self):
         urls = []
+        seen_names = set()
         gallery = self._gallery_images_qs()
         for g in gallery:
             u = g.image_url
-            if u and u not in urls:
-                urls.append(u)
+            if u:
+                base = u.rsplit('/', 1)[-1]
+                if u not in urls and base not in seen_names:
+                    urls.append(u)
+                    seen_names.add(base)
         if self.image:
             url = self.image_url
-            if url and url not in urls:
-                urls.append(url)
+            if url:
+                base = url.rsplit('/', 1)[-1]
+                if url not in urls and base not in seen_names:
+                    urls.append(url)
+                    seen_names.add(base)
         if not urls and self.product and self.product.image_url:
             urls.append(self.product.image_url)
         return urls
 
-    def to_dict(self):
+    def to_dict(self, request=None):
+        def _abs(url):
+            if url and request and not str(url).startswith(('http://', 'https://')):
+                return request.build_absolute_uri(url)
+            return url
+
         regular_price = float(self.price) if self.price is not None else float(self.product.price)
         sale_price = float(self.discount_price) if self.discount_price is not None else (
             float(self.product.discount_price) if self.product.discount_price is not None else None
         )
-        gallery_list = [g.to_dict() for g in self._gallery_images_qs()]
+
+        images_list = []
+        seen_names = set()
+        for g in self._gallery_images_qs():
+            u = _abs(g.image_url)
+            if u:
+                base = u.rsplit('/', 1)[-1]
+                if base not in seen_names:
+                    images_list.append({'id': g.id, 'image_url': u})
+                    seen_names.add(base)
+
+        if not images_list:
+            fallback_url = _abs(self.image_url)
+            if fallback_url:
+                images_list.append({'id': None, 'image_url': fallback_url})
+
         return {
             'id': self.id,
             'product_id': self.product.id,
@@ -1337,9 +1364,7 @@ class ProductVariant(models.Model):
             'commission_rate_percent': float(CommissionSetting.current_rate()),
             'stock_quantity': self.stock_quantity,
             'in_stock': self.stock_quantity > 0,
-            'image_url': self.image_url,
-            'images': self.all_images,
-            'gallery_images': gallery_list,
+            'images': images_list,
             'is_active': self.is_active,
         }
 
@@ -1375,13 +1400,16 @@ class ProductVariantImage(models.Model):
             return f"/media/{img_str}" if img_str else None
         return None
 
-    def to_dict(self):
+    def to_dict(self, request=None):
+        img_url = self.image_url
+        if img_url and request and not str(img_url).startswith(('http://', 'https://')):
+            img_url = request.build_absolute_uri(img_url)
         return {
             'id': self.id,
             'product_id': self.product_id,
             'variant_id': self.variant_id,
             'color': self.color,
-            'image_url': self.image_url,
+            'image_url': img_url,
             'display_order': self.display_order,
         }
 

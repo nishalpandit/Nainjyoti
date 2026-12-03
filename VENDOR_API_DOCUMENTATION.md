@@ -765,39 +765,13 @@ response:
       "commission_rate_percent": 5.0,
       "stock_quantity": 10,
       "in_stock": true,
-      "image_url": null,
-      "images": [],
-      "is_active": true
-    }
-  ],
-  "color_groups": [
-    {
-      "color": "Golden",
-      "images": [],
-      "variants": [
+      "images": [
         {
           "id": 1,
-          "product_id": 1,
-          "title": "Golden / Free Size",
-          "color": "Golden",
-          "size": "Free Size",
-          "material": "Muga Silk",
-          "sku": "PROD-238508-Free Size-GOL-374",
-          "price": 4500.0,
-          "discount_price": 3999.0,
-          "effective_price": 3999.0,
-          "customer_price": 4725.0,
-          "customer_discount_price": 4198.95,
-          "customer_effective_price": 4198.95,
-          "commission_rate_percent": 5.0,
-          "stock_quantity": 10,
-          "in_stock": true,
-          "image_url": null,
-          "images": [],
-          "is_active": true
+          "image_url": "http://192.168.1.52:8000/media/products/variants/gallery/stole.jpg"
         }
       ],
-      "total_stock": 10
+      "is_active": true
     }
   ]
 }
@@ -842,7 +816,6 @@ response:
     "commission_rate_percent": 5.0,
     "stock_quantity": 10,
     "in_stock": true,
-    "image_url": null,
     "images": [],
     "is_active": true
   },
@@ -879,7 +852,6 @@ response:
     "commission_rate_percent": 5.0,
     "stock_quantity": 10,
     "in_stock": true,
-    "image_url": null,
     "images": [],
     "is_active": true
   }
@@ -917,7 +889,6 @@ response:
     "commission_rate_percent": 5.0,
     "stock_quantity": 15,
     "in_stock": true,
-    "image_url": null,
     "images": [],
     "is_active": true
   },
