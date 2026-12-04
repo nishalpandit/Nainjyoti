@@ -1024,6 +1024,17 @@ class AdminDashboardCRUDTests(TestCase):
             **vendor_auth,
         )
         self.assertEqual(ship_resp.status_code, 200)
+
+        # Ensure CSRF-enforced API clients can POST without CSRF cookie
+        from django.test import Client as DjangoClient
+        csrf_client = DjangoClient(enforce_csrf_checks=True)
+        confirm_resp = csrf_client.post(
+            reverse('api_vendor_order_status_update', args=[order.id]),
+            data=json.dumps({'status': 'CONFIRMED'}),
+            content_type='application/json',
+            **vendor_auth,
+        )
+        self.assertEqual(confirm_resp.status_code, 200)
         self.assertTrue(
             Notification.objects.filter(
                 user=customer, order=order, notification_type='ORDER_UPDATE'

@@ -10886,8 +10886,6 @@ def api_vendor_order_detail(request, order_id):
 
 
 
-@csrf_exempt
-
 def _sync_master_order_status(order, fallback_status):
     """Derive master Order status from all vendor-split OrderItems."""
     all_statuses = list(order.items.values_list('status', flat=True))
@@ -10937,6 +10935,7 @@ def _notify_customer_order_status(order, new_status, vendor_name="", courier_nam
     )
 
 
+@csrf_exempt
 def api_vendor_order_status_update(request, order_id):
 
     """
