@@ -1154,6 +1154,7 @@ def admin_customer_detail(request, customer_id):
         "customer": {
             "id": customer.id,
             "customer_code": f"CUS-{customer.id + 48200}",
+            "username": customer.user.username if customer.user else '',
             "full_name": customer.full_name,
             "first_name": customer.first_name,
             "last_name": customer.last_name,
@@ -1161,8 +1162,10 @@ def admin_customer_detail(request, customer_id):
             "email": customer.email or 'N/A',
             "gender": customer.gender,
             "dob": customer.dob.strftime('%d %b %Y') if customer.dob else 'N/A',
+            "dob_iso": customer.dob.strftime('%Y-%m-%d') if customer.dob else '',
             "photo_url": customer.photo_url,
             "is_active": customer.is_active,
+            "has_password": bool(customer.user and customer.user.has_usable_password()),
             "registered_at": customer.created_at.strftime('%d %b %Y %H:%M') if customer.created_at else 'N/A',
             "total_orders": customer.orders.count(),
             "lifetime_value": format_inr(total_spent),
@@ -1238,10 +1241,23 @@ def admin_customer_edit(request, customer_id):
                 continue
 
     if "is_active" in data:
-        is_active_val = str(data["is_active"]).lower() in ["true", "1", "yes"]
+        is_active_val = str(data["is_active"]).lower() in ["true", "1", "yes", "on"]
         customer.is_active = is_active_val
         if customer.user:
             customer.user.is_active = is_active_val
+
+    new_password = str(data.get("new_password", "")).strip()
+    confirm_password = str(data.get("confirm_password", "")).strip()
+    if new_password or confirm_password:
+        if len(new_password) < 6:
+            return JsonResponse({"success": False, "message": "New password must be at least 6 characters long."}, status=400)
+        if confirm_password and new_password != confirm_password:
+            return JsonResponse({"success": False, "message": "New password and confirm password do not match."}, status=400)
+        if customer.user:
+            customer.user.set_password(new_password)
+
+    if str(data.get("regenerate_token", "")).lower() in ["true", "1", "yes", "on"]:
+        customer.generate_new_token()
 
     # Photo handling
     if request.FILES.get("profile_photo"):

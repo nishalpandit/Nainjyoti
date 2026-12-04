@@ -1208,3 +1208,62 @@ class AdminDashboardCRUDTests(TestCase):
         self.assertEqual(detail_resp.status_code, 200)
         det_var = detail_resp.json()['variant']
         self.assertEqual(len(det_var['images']), 1)
+
+    def test_admin_customer_edit_card_and_password_update(self):
+        customer_user = User.objects.create_user(username='edit_cust_user', password='OldPassword1')
+        customer = UserProfile.objects.create(
+            user=customer_user,
+            first_name='Meera',
+            last_name='Sharma',
+            phone='9555512345',
+            email='meera@example.com',
+        )
+        old_token = customer.auth_token
+        self.client.force_login(self.admin_user)
+
+        page = self.client.get(reverse('admin_customers'))
+        self.assertEqual(page.status_code, 200)
+        page_body = page.content.decode('utf-8')
+        self.assertIn('editNewPassword', page_body)
+        self.assertIn('editIsActive', page_body)
+        self.assertIn('editRegenerateToken', page_body)
+
+        detail_resp = self.client.get(reverse('admin_customer_detail', args=[customer.id]))
+        self.assertEqual(detail_resp.status_code, 200)
+        cust_json = detail_resp.json()['customer']
+        self.assertEqual(cust_json['username'], 'edit_cust_user')
+        self.assertTrue(cust_json['has_password'])
+
+        mismatch = self.client.post(
+            reverse('admin_customer_edit', args=[customer.id]),
+            {
+                'first_name': 'Meera',
+                'last_name': 'Sharma',
+                'phone': '9555512345',
+                'new_password': 'NewPassword1',
+                'confirm_password': 'DifferentPassword1',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(mismatch.status_code, 400)
+
+        updated = self.client.post(
+            reverse('admin_customer_edit', args=[customer.id]),
+            {
+                'first_name': 'Meera',
+                'last_name': 'Devi',
+                'phone': '9555512345',
+                'email': 'meera.devi@example.com',
+                'is_active': 'true',
+                'new_password': 'NewPassword123',
+                'confirm_password': 'NewPassword123',
+                'regenerate_token': 'true',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(updated.status_code, 200)
+        customer_user.refresh_from_db()
+        customer.refresh_from_db()
+        self.assertTrue(customer_user.check_password('NewPassword123'))
+        self.assertEqual(customer.last_name, 'Devi')
+        self.assertNotEqual(customer.auth_token, old_token)
