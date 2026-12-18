@@ -1286,10 +1286,29 @@ class AdminDashboardCRUDTests(TestCase):
         self.vendor.generate_new_token()
         vendor_auth = {'HTTP_AUTHORIZATION': f'Bearer {self.vendor.auth_token}'}
 
-        # 1. Serviceability check (sandbox fallback when token not configured)
-        srv_resp = self.client.get(reverse('api_shadowfax_serviceability'), {'pincode': '781001'})
+        # 1. Serviceability check (sandbox fallback when token not configured + live list format)
+        with override_settings(SHADOWFAX_API_TOKEN=''):
+            srv_resp = self.client.get(reverse('api_shadowfax_serviceability'), {'pincode': '781001'})
         self.assertEqual(srv_resp.status_code, 200)
         self.assertTrue(srv_resp.json()['serviceable'])
+
+        class _FakeListResp:
+            def __init__(self, payload, status=200):
+                self._payload = json.dumps(payload).encode('utf-8')
+                self.status = status
+            def read(self):
+                return self._payload
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        with override_settings(SHADOWFAX_API_TOKEN='test_sfx_token_123'):
+            with patch('urllib.request.urlopen', return_value=_FakeListResp([{'code': 781001, 'services': ['Regular', 'Surface']}])):
+                live_srv = self.client.get(reverse('api_shadowfax_serviceability'), {'pincode': '781001'})
+        self.assertEqual(live_srv.status_code, 200)
+        self.assertTrue(live_srv.json()['serviceable'])
+        self.assertFalse(live_srv.json()['is_sandbox'])
 
         bad_pin = self.client.get(reverse('api_shadowfax_serviceability'), {'pincode': '123'})
         self.assertEqual(bad_pin.status_code, 400)
@@ -1407,20 +1426,21 @@ class AdminDashboardCRUDTests(TestCase):
             quantity=1,
             total_price=Decimal('1500.00'),
         )
-        auto_resp = self.client.post(
-            reverse('api_vendor_order_status_update', args=[order2.id]),
-            data=json.dumps({'status': 'SHIPPED', 'courier_name': 'Shadowfax'}),
-            content_type='application/json',
-            **vendor_auth,
-        )
-        self.assertEqual(auto_resp.status_code, 200)
-        self.assertTrue(auto_resp.json()['tracking_info']['tracking_number'].startswith('SFXTEST'))
+        with override_settings(SHADOWFAX_API_TOKEN=''):
+            auto_resp = self.client.post(
+                reverse('api_vendor_order_status_update', args=[order2.id]),
+                data=json.dumps({'status': 'SHIPPED', 'courier_name': 'Shadowfax'}),
+                content_type='application/json',
+                **vendor_auth,
+            )
+            self.assertEqual(auto_resp.status_code, 200)
+            self.assertTrue(auto_resp.json()['tracking_info']['tracking_number'].startswith('SFXTEST'))
 
-        cancel_resp = self.client.post(
-            reverse('api_vendor_shadowfax_cancel', args=[order2.id]),
-            data=json.dumps({'cancel_remarks': 'Test cancel'}),
-            content_type='application/json',
-            **vendor_auth,
-        )
-        self.assertEqual(cancel_resp.status_code, 200)
-        self.assertEqual(cancel_resp.json()['shipment']['status'], 'CANCELLED')
+            cancel_resp = self.client.post(
+                reverse('api_vendor_shadowfax_cancel', args=[order2.id]),
+                data=json.dumps({'cancel_remarks': 'Test cancel'}),
+                content_type='application/json',
+                **vendor_auth,
+            )
+            self.assertEqual(cancel_resp.status_code, 200)
+            self.assertEqual(cancel_resp.json()['shipment']['status'], 'CANCELLED')

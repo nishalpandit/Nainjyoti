@@ -90,11 +90,16 @@ def check_serviceability(pincode, service='customer_delivery'):
         '/v1/clients/serviceability/',
         query={'service': service, 'pincodes': pin_str},
     )
-    serviceable = bool(
-        data.get('serviceable')
-        or (isinstance(data.get('data'), list) and len(data.get('data')) > 0)
-        or (isinstance(data.get('pincodes'), list) and pin_str in [str(p) for p in data.get('pincodes')])
-    )
+    if isinstance(data, list):
+        serviceable = any(str(entry.get('code', '')) == pin_str for entry in data if isinstance(entry, dict)) or len(data) > 0
+    elif isinstance(data, dict):
+        serviceable = bool(
+            data.get('serviceable')
+            or (isinstance(data.get('data'), list) and len(data.get('data')) > 0)
+            or (isinstance(data.get('pincodes'), list) and pin_str in [str(p) for p in data.get('pincodes')])
+        )
+    else:
+        serviceable = False
     return {
         'success': True,
         'serviceable': serviceable,
