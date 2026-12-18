@@ -1278,3 +1278,149 @@ class AdminDashboardCRUDTests(TestCase):
         self.assertTrue(customer_user.check_password('NewPassword123'))
         self.assertEqual(customer.last_name, 'Devi')
         self.assertNotEqual(customer.auth_token, old_token)
+
+    def test_shadowfax_serviceability_booking_autobook_cancel_and_webhook(self):
+        from unittest.mock import patch
+        from .models import ShadowfaxShipment
+
+        self.vendor.generate_new_token()
+        vendor_auth = {'HTTP_AUTHORIZATION': f'Bearer {self.vendor.auth_token}'}
+
+        # 1. Serviceability check (sandbox fallback when token not configured)
+        srv_resp = self.client.get(reverse('api_shadowfax_serviceability'), {'pincode': '781001'})
+        self.assertEqual(srv_resp.status_code, 200)
+        self.assertTrue(srv_resp.json()['serviceable'])
+
+        bad_pin = self.client.get(reverse('api_shadowfax_serviceability'), {'pincode': '123'})
+        self.assertEqual(bad_pin.status_code, 400)
+
+        # Create customer + COD order
+        cust_user = User.objects.create_user(username='sfx_cust')
+        cust = UserProfile.objects.create(
+            user=cust_user,
+            first_name='Kabir',
+            last_name='Das',
+            phone='9444400001',
+        )
+        order = Order.objects.create(
+            customer=cust,
+            customer_name='Kabir Das',
+            customer_phone='9444400001',
+            shipping_address='Panbazar',
+            shipping_city='Guwahati',
+            shipping_state='Assam',
+            shipping_pincode='781001',
+            total_amount=Decimal('1500.00'),
+            payment_method='COD',
+            payment_status='PENDING',
+            status='PENDING',
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            vendor=self.vendor,
+            product_name=self.product.name,
+            product_sku=self.product.sku,
+            price=Decimal('1500.00'),
+            vendor_unit_price=Decimal('1350.00'),
+            commission_rate=Decimal('10.00'),
+            commission_amount=Decimal('150.00'),
+            quantity=1,
+            total_price=Decimal('1500.00'),
+        )
+
+        # 2. Live-mode mocked HTTP booking via Shadowfax API
+        class _FakeHTTPResp:
+            def __init__(self, payload, status=200):
+                self._payload = json.dumps(payload).encode('utf-8')
+                self.status = status
+            def read(self):
+                return self._payload
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        with override_settings(SHADOWFAX_API_TOKEN='test_sfx_token_123'):
+            with patch('urllib.request.urlopen', return_value=_FakeHTTPResp({'message': 'Success', 'data': {'awb_number': 'SFX987654321'}})):
+                book_resp = self.client.post(
+                    reverse('api_vendor_shadowfax_create', args=[order.id]),
+                    data=json.dumps({'shipment_type': 'FORWARD'}),
+                    content_type='application/json',
+                    **vendor_auth,
+                )
+        self.assertEqual(book_resp.status_code, 201)
+        self.assertEqual(book_resp.json()['shipment']['awb_number'], 'SFX987654321')
+        self.assertFalse(book_resp.json()['shipment']['is_sandbox'])
+
+        item = order.items.first()
+        self.assertEqual(item.courier_name, 'Shadowfax')
+        self.assertEqual(item.tracking_number, 'SFX987654321')
+
+        # 3. Webhook updates shipment + order to DELIVERED, reconciles COD & VendorEarning, notifies customer
+        with override_settings(SHADOWFAX_WEBHOOK_SECRET='sfx_hook_secret'):
+            bad_hook = self.client.post(
+                reverse('api_shadowfax_webhook'),
+                data=json.dumps({'awb_number': 'SFX987654321', 'status': 'DELIVERED'}),
+                content_type='application/json',
+            )
+            self.assertEqual(bad_hook.status_code, 403)
+
+            good_hook = self.client.post(
+                reverse('api_shadowfax_webhook'),
+                data=json.dumps({'awb_number': 'SFX987654321', 'status': 'DELIVERED'}),
+                content_type='application/json',
+                HTTP_X_SHADOWFAX_SECRET='sfx_hook_secret',
+            )
+        self.assertEqual(good_hook.status_code, 200)
+        self.assertEqual(good_hook.json()['shipment']['status'], 'DELIVERED')
+        order.refresh_from_db()
+        self.assertEqual(order.status, 'DELIVERED')
+        self.assertEqual(order.payment_status, 'PAID')
+        self.assertTrue(VendorEarning.objects.filter(vendor=self.vendor, order=order, status='AVAILABLE').exists())
+        self.assertTrue(Notification.objects.filter(user=cust, order=order, notification_type='ORDER_UPDATE').exists())
+
+        # 4. Auto-book Shadowfax via vendor order status update on another order
+        order2 = Order.objects.create(
+            customer=cust,
+            customer_name='Kabir Das',
+            customer_phone='9444400001',
+            shipping_address='Panbazar',
+            shipping_city='Guwahati',
+            shipping_state='Assam',
+            shipping_pincode='781001',
+            total_amount=Decimal('1500.00'),
+            payment_method='ONLINE',
+            payment_status='PAID',
+            status='PENDING',
+        )
+        OrderItem.objects.create(
+            order=order2,
+            product=self.product,
+            vendor=self.vendor,
+            product_name=self.product.name,
+            product_sku=self.product.sku,
+            price=Decimal('1500.00'),
+            vendor_unit_price=Decimal('1350.00'),
+            commission_rate=Decimal('10.00'),
+            commission_amount=Decimal('150.00'),
+            quantity=1,
+            total_price=Decimal('1500.00'),
+        )
+        auto_resp = self.client.post(
+            reverse('api_vendor_order_status_update', args=[order2.id]),
+            data=json.dumps({'status': 'SHIPPED', 'courier_name': 'Shadowfax'}),
+            content_type='application/json',
+            **vendor_auth,
+        )
+        self.assertEqual(auto_resp.status_code, 200)
+        self.assertTrue(auto_resp.json()['tracking_info']['tracking_number'].startswith('SFXTEST'))
+
+        cancel_resp = self.client.post(
+            reverse('api_vendor_shadowfax_cancel', args=[order2.id]),
+            data=json.dumps({'cancel_remarks': 'Test cancel'}),
+            content_type='application/json',
+            **vendor_auth,
+        )
+        self.assertEqual(cancel_resp.status_code, 200)
+        self.assertEqual(cancel_resp.json()['shipment']['status'], 'CANCELLED')

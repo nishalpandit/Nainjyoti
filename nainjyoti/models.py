@@ -3173,3 +3173,66 @@ class VendorPayout(models.Model):
 
         }
 
+
+class ShadowfaxShipment(models.Model):
+    """Tracks Forward and Reverse Shadowfax shipments per vendor leg of an order."""
+
+    SHIPMENT_TYPE_CHOICES = [
+        ('FORWARD', 'Forward Delivery'),
+        ('REVERSE', 'Reverse Pickup / Return'),
+    ]
+
+    STATUS_CHOICES = [
+        ('CREATED', 'Shipment Created'),
+        ('PICKUP_SCHEDULED', 'Pickup Scheduled'),
+        ('PICKED_UP', 'Picked Up'),
+        ('IN_TRANSIT', 'In Transit'),
+        ('OUT_FOR_DELIVERY', 'Out for Delivery'),
+        ('DELIVERED', 'Delivered'),
+        ('RTO', 'Return to Origin'),
+        ('CANCELLED', 'Cancelled'),
+        ('FAILED', 'Booking Failed'),
+    ]
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='shadowfax_shipments')
+    vendor = models.ForeignKey(VendorProfile, on_delete=models.CASCADE, related_name='shadowfax_shipments')
+    shipment_type = models.CharField(max_length=20, choices=SHIPMENT_TYPE_CHOICES, default='FORWARD')
+    client_order_id = models.CharField(max_length=80, unique=True, db_index=True)
+    awb_number = models.CharField(max_length=80, blank=True, default='', db_index=True)
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='CREATED')
+    tracking_url = models.URLField(max_length=500, blank=True, default='')
+    label_url = models.URLField(max_length=500, blank=True, default='')
+    is_sandbox = models.BooleanField(default=False)
+    raw_request = models.JSONField(default=dict, blank=True)
+    raw_response = models.JSONField(default=dict, blank=True)
+    last_webhook_payload = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Shadowfax Shipment'
+        verbose_name_plural = 'Shadowfax Shipments'
+
+    def __str__(self):
+        return f"Shadowfax {self.shipment_type} {self.awb_number or self.client_order_id} ({self.status})"
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'order_id': self.order_id,
+            'order_number': self.order.order_number if self.order else '',
+            'vendor_id': self.vendor_id,
+            'vendor_name': self.vendor.business_name if self.vendor else '',
+            'shipment_type': self.shipment_type,
+            'client_order_id': self.client_order_id,
+            'awb_number': self.awb_number,
+            'status': self.status,
+            'status_display': self.get_status_display(),
+            'tracking_url': self.tracking_url,
+            'label_url': self.label_url,
+            'is_sandbox': self.is_sandbox,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+        }
+

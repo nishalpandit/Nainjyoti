@@ -11020,6 +11020,17 @@ def api_vendor_order_status_update(request, order_id):
 
     notes = str(data.get("notes", "")).strip()
 
+    use_shadowfax = str(data.get("use_shadowfax", "")).strip().lower() in ["true", "1", "yes"]
+    auto_book = getattr(settings, 'SHADOWFAX_AUTO_BOOK', False) and not courier_name and not tracking_number
+    if raw_status in ['PROCESSING', 'SHIPPED'] and ((courier_name.lower() == 'shadowfax' and not tracking_number) or use_shadowfax or auto_book):
+        from . import shadowfax
+        try:
+            sfx_shipment, _ = shadowfax.create_shipment(order, vendor, vendor_items, shipment_type='FORWARD')
+            courier_name = 'Shadowfax'
+            tracking_number = sfx_shipment.awb_number
+        except shadowfax.ShadowfaxError as sfx_err:
+            return JsonResponse({"success": False, "message": f"Shadowfax booking failed: {sfx_err.message}"}, status=sfx_err.status_code)
+
 
 
     old_status = order.status
@@ -11792,5 +11803,239 @@ def api_vendor_payout_detail(request, payout_id):
 
         "payout": payout.to_dict()
 
+    }, status=200)
+
+
+# =============================================================================
+# Shadowfax Delivery Partner REST APIs
+# =============================================================================
+
+@csrf_exempt
+def api_shadowfax_serviceability(request):
+    """GET /api/shipping/shadowfax/serviceability/?pincode=781001&service=customer_delivery"""
+    if request.method != "GET":
+        return JsonResponse({"success": False, "message": "Method not allowed. Use GET."}, status=405)
+
+    pincode = request.GET.get("pincode", "").strip()
+    service = request.GET.get("service", "customer_delivery").strip() or "customer_delivery"
+
+    from . import shadowfax
+    try:
+        result = shadowfax.check_serviceability(pincode, service=service)
+        return JsonResponse(result, status=200)
+    except shadowfax.ShadowfaxError as err:
+        return JsonResponse({"success": False, "message": err.message}, status=err.status_code)
+
+
+def _resolve_vendor_order_for_shadowfax(request, order_id):
+    vendor, err_resp = _require_vendor_auth(request)
+    if err_resp:
+        return None, None, None, err_resp
+
+    order = None
+    if str(order_id).isdigit():
+        order = Order.objects.filter(id=int(order_id)).first()
+    if not order:
+        order = Order.objects.filter(order_number__iexact=str(order_id).strip()).first()
+    if not order:
+        return None, None, None, JsonResponse({"success": False, "message": f"Order '{order_id}' not found."}, status=404)
+
+    vendor_items = order.items.filter(vendor=vendor)
+    if not vendor_items.exists():
+        return None, None, None, JsonResponse({"success": False, "message": "Access denied for this order."}, status=403)
+
+    return vendor, order, vendor_items, None
+
+
+@csrf_exempt
+def api_vendor_shadowfax_create(request, order_id):
+    """POST /api/vendor/orders/<order_id>/shadowfax/create/"""
+    if request.method != "POST":
+        return JsonResponse({"success": False, "message": "Method not allowed. Use POST."}, status=405)
+
+    vendor, order, vendor_items, err_resp = _resolve_vendor_order_for_shadowfax(request, order_id)
+    if err_resp:
+        return err_resp
+
+    data = _parse_request_data(request)
+    shipment_type = str(data.get("shipment_type", "FORWARD")).strip().upper()
+    reason = str(data.get("reason", "")).strip()
+
+    from . import shadowfax
+    try:
+        shipment, created = shadowfax.create_shipment(
+            order,
+            vendor,
+            vendor_items,
+            shipment_type=shipment_type,
+            reason=reason,
+        )
+    except shadowfax.ShadowfaxError as err:
+        return JsonResponse({"success": False, "message": err.message}, status=err.status_code)
+
+    return JsonResponse({
+        "success": True,
+        "created": created,
+        "message": "Shadowfax shipment created successfully." if created else "Active Shadowfax shipment already exists.",
+        "shipment": shipment.to_dict(),
+    }, status=201 if created else 200)
+
+
+@csrf_exempt
+def api_vendor_shadowfax_track(request, order_id):
+    """GET /api/vendor/orders/<order_id>/shadowfax/track/"""
+    if request.method != "GET":
+        return JsonResponse({"success": False, "message": "Method not allowed. Use GET."}, status=405)
+
+    vendor, order, _, err_resp = _resolve_vendor_order_for_shadowfax(request, order_id)
+    if err_resp:
+        return err_resp
+
+    from .models import ShadowfaxShipment
+    from . import shadowfax
+
+    shipment = ShadowfaxShipment.objects.filter(order=order, vendor=vendor).order_by('-created_at').first()
+    if not shipment:
+        return JsonResponse({"success": False, "message": "No Shadowfax shipment found for this order."}, status=404)
+
+    try:
+        tracking_data = shadowfax.track_shipment(shipment)
+        return JsonResponse({"success": True, **tracking_data}, status=200)
+    except shadowfax.ShadowfaxError as err:
+        return JsonResponse({"success": False, "message": err.message}, status=err.status_code)
+
+
+@csrf_exempt
+def api_vendor_shadowfax_cancel(request, order_id):
+    """POST /api/vendor/orders/<order_id>/shadowfax/cancel/"""
+    if request.method != "POST":
+        return JsonResponse({"success": False, "message": "Method not allowed. Use POST."}, status=405)
+
+    vendor, order, _, err_resp = _resolve_vendor_order_for_shadowfax(request, order_id)
+    if err_resp:
+        return err_resp
+
+    data = _parse_request_data(request)
+    cancel_remarks = str(data.get("cancel_remarks") or data.get("reason") or "Cancelled by seller").strip()
+
+    from .models import ShadowfaxShipment
+    from . import shadowfax
+
+    shipment = ShadowfaxShipment.objects.filter(order=order, vendor=vendor).exclude(status='CANCELLED').order_by('-created_at').first()
+    if not shipment:
+        return JsonResponse({"success": False, "message": "No active Shadowfax shipment found for this order."}, status=404)
+
+    try:
+        shipment = shadowfax.cancel_shipment(shipment, cancel_remarks=cancel_remarks)
+        return JsonResponse({
+            "success": True,
+            "message": "Shadowfax shipment cancelled successfully.",
+            "shipment": shipment.to_dict(),
+        }, status=200)
+    except shadowfax.ShadowfaxError as err:
+        return JsonResponse({"success": False, "message": err.message}, status=err.status_code)
+
+
+@csrf_exempt
+def api_shadowfax_webhook(request):
+    """POST /api/shipping/shadowfax/webhook/ - Real-time status updates from Shadowfax."""
+    if request.method != "POST":
+        return JsonResponse({"success": False, "message": "Method not allowed. Use POST."}, status=405)
+
+    webhook_secret = getattr(settings, 'SHADOWFAX_WEBHOOK_SECRET', '') or ''
+    if webhook_secret:
+        provided = (
+            request.headers.get('X-Shadowfax-Secret', '')
+            or request.headers.get('Authorization', '').replace('Token ', '').replace('Bearer ', '').strip()
+        )
+        if not hmac.compare_digest(provided, webhook_secret):
+            return JsonResponse({"success": False, "message": "Invalid webhook signature."}, status=403)
+
+    data = _parse_request_data(request)
+    awb = str(data.get('awb_number') or data.get('waybill') or '').strip()
+    client_order_id = str(data.get('client_order_id') or '').strip()
+    raw_sfx_status = str(data.get('status') or data.get('current_status') or '').strip()
+
+    from .models import ShadowfaxShipment
+    from . import shadowfax
+
+    shipment = None
+    if awb:
+        shipment = ShadowfaxShipment.objects.select_related('order', 'vendor').filter(awb_number=awb).first()
+    if not shipment and client_order_id:
+        shipment = ShadowfaxShipment.objects.select_related('order', 'vendor').filter(client_order_id=client_order_id).first()
+
+    if not shipment:
+        return JsonResponse({"success": False, "message": "Shipment not found."}, status=404)
+
+    mapped_ship_status, mapped_order_status = shadowfax.map_shadowfax_status(raw_sfx_status)
+    now = timezone.now()
+    shipment.last_webhook_payload = data
+    if mapped_ship_status:
+        shipment.status = mapped_ship_status
+    shipment.save()
+
+    order = shipment.order
+    vendor = shipment.vendor
+    vendor_items = order.items.filter(vendor=vendor)
+
+    if mapped_order_status and vendor_items.exists():
+        old_status = order.status
+        for item in vendor_items:
+            item.status = mapped_order_status
+            if mapped_order_status == 'SHIPPED' and not item.dispatch_date:
+                item.dispatch_date = now
+            elif mapped_order_status == 'DELIVERED' and not item.delivery_date:
+                item.delivery_date = now
+            item.save()
+
+        order.status = _sync_master_order_status(order, mapped_order_status)
+        if order.status == 'DELIVERED' and order.payment_method == 'COD':
+            order.payment_status = 'PAID'
+        order.save()
+
+        OrderStatusHistory.objects.create(
+            order=order,
+            vendor=vendor,
+            old_status=old_status,
+            new_status=mapped_order_status,
+            notes=f"Shadowfax webhook update: {raw_sfx_status} (AWB: {shipment.awb_number})",
+        )
+
+        if mapped_order_status == 'DELIVERED':
+            for item in vendor_items:
+                earning, created = VendorEarning.objects.get_or_create(
+                    vendor=vendor,
+                    order=order,
+                    order_item=item,
+                    defaults={
+                        'gross_amount': item.total_price,
+                        'commission_rate': item.commission_rate,
+                        'commission_amount': item.commission_amount,
+                        'net_amount': item.vendor_unit_price * item.quantity,
+                        'status': 'AVAILABLE',
+                        'cleared_at': now,
+                    },
+                )
+                if not created:
+                    earning.status = 'AVAILABLE'
+                    earning.cleared_at = now
+                    earning.save()
+        elif mapped_order_status in ('CANCELLED', 'RETURNED'):
+            VendorEarning.objects.filter(order=order, order_item__in=vendor_items).update(status='REFUNDED')
+
+        if old_status != mapped_order_status:
+            _notify_customer_order_status(
+                order,
+                mapped_order_status,
+                vendor_name=vendor.business_name,
+                courier_name='Shadowfax',
+                tracking_number=shipment.awb_number,
+            )
+
+    return JsonResponse({
+        "success": True,
+        "message": "Webhook processed.",
+        "shipment": shipment.to_dict(),
     }, status=200)
 

@@ -90,6 +90,7 @@ urlpatterns = [
     path('vendor-dashboard/orders/', vendor_views.vendor_orders, name='vendor_orders'),
     path('vendor-dashboard/orders/<int:order_id>/', vendor_views.vendor_order_detail, name='vendor_order_detail'),
     path('vendor-dashboard/orders/<int:order_id>/status/', vendor_views.vendor_order_update_status, name='vendor_order_update_status'),
+    path('vendor-dashboard/orders/<int:order_id>/shadowfax/', vendor_views.vendor_order_shadowfax_book, name='vendor_order_shadowfax_book'),
     path('vendor-dashboard/inventory/', vendor_views.vendor_inventory, name='vendor_inventory'),
     path('vendor-dashboard/inventory/adjust/<int:product_id>/', vendor_views.vendor_stock_adjust, name='vendor_stock_adjust'),
     path('vendor-dashboard/earnings/', vendor_views.vendor_earnings, name='vendor_earnings'),
@@ -286,6 +287,11 @@ urlpatterns = [
     path('api/vendor/orders/', api_views.api_vendor_orders, name='api_vendor_orders_list'),
     path('api/vendor/orders/<str:order_id>/', api_views.api_vendor_order_detail, name='api_vendor_order_detail'),
     path('api/vendor/orders/<str:order_id>/status/', api_views.api_vendor_order_status_update, name='api_vendor_order_status_update'),
+    path('api/vendor/orders/<str:order_id>/shadowfax/create/', api_views.api_vendor_shadowfax_create, name='api_vendor_shadowfax_create'),
+    path('api/vendor/orders/<str:order_id>/shadowfax/track/', api_views.api_vendor_shadowfax_track, name='api_vendor_shadowfax_track'),
+    path('api/vendor/orders/<str:order_id>/shadowfax/cancel/', api_views.api_vendor_shadowfax_cancel, name='api_vendor_shadowfax_cancel'),
+    path('api/shipping/shadowfax/serviceability/', api_views.api_shadowfax_serviceability, name='api_shadowfax_serviceability'),
+    path('api/shipping/shadowfax/webhook/', api_views.api_shadowfax_webhook, name='api_shadowfax_webhook'),
 
     # =========================================================================
     # Vendor Sales & Earnings Endpoints

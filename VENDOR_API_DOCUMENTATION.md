@@ -939,12 +939,12 @@ headers:
 Authorization: Bearer <vendor_token>
 
 params:
-status: ALL (optional)
-search: ORD-20261201 (optional)
-date_from: 2026-12-01 (optional)
-date_to: 2026-12-31 (optional)
-ordering: -created_at (optional)
-limit: 50 (optional)
+status: ALL 
+search: ORD-20261201 
+date_from: 2026-12-01 
+date_to: 2026-12-31
+ordering: -created_at 
+limit: 50 
 
 response:
 {
@@ -1202,7 +1202,7 @@ response:
     "pending_payout_requests": 0.0,
     "currency": "INR"
   },
-  "recent_earnings": [
+  "recent_earnings": [all other types of dash
     {
       "id": 1,
       "vendor_id": 1,
@@ -1320,6 +1320,60 @@ response:
     "processed_at": null
   }
 }
+
+API for Shadowfax Serviceability Check
+url: http://192.168.1.52:8000/api/shipping/shadowfax/serviceability/?pincode=781001&service=customer_delivery
+method: GET
+
+headers:
+none
+
+params:
+pincode: 781001
+service: customer_delivery (optional)
+
+API for Create Shadowfax Shipment
+url: http://192.168.1.52:8000/api/vendor/orders/1/shadowfax/create/
+method: POST
+
+headers:
+Authorization: Bearer <vendor_token>
+
+params:
+shipment_type: FORWARD (optional: FORWARD or REVERSE)
+reason: Ready for pickup (optional)
+
+API for Track Shadowfax Shipment
+url: http://192.168.1.52:8000/api/vendor/orders/1/shadowfax/track/
+method: GET
+
+headers:
+Authorization: Bearer <vendor_token>
+
+params:
+none
+
+API for Cancel Shadowfax Shipment
+url: http://192.168.1.52:8000/api/vendor/orders/1/shadowfax/cancel/
+method: POST
+
+headers:
+Authorization: Bearer <vendor_token>
+
+params:
+cancel_remarks: Cancelled by seller (optional)
+
+API for Shadowfax Webhook Callback
+url: http://192.168.1.52:8000/api/shipping/shadowfax/webhook/
+method: POST
+
+headers:
+Content-Type: application/json
+X-Shadowfax-Secret: <optional webhook secret>
+
+params:
+awb_number: SFX123456
+status: DELIVERED
 
 
 

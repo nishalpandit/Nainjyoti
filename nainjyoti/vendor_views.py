@@ -14,7 +14,7 @@ from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 
 from .models import (
     VendorProfile, Category, Product, ProductVariant, Order, OrderItem,
-    OrderStatusHistory, VendorEarning, VendorPayout, StockLog
+    OrderStatusHistory, VendorEarning, VendorPayout, StockLog, ShadowfaxShipment
 )
 from .api_views import (
     _get_vendor_balance_summary,
@@ -501,6 +501,7 @@ def vendor_order_detail(request, order_id):
 
     subtotal = sum(float(it.total_price) for it in items)
     history = OrderStatusHistory.objects.filter(order=order).order_by('-created_at')
+    shadowfax_shipment = ShadowfaxShipment.objects.filter(order=order, vendor=vendor).order_by('-created_at').first()
 
     context = {
         'vendor': vendor,
@@ -508,9 +509,46 @@ def vendor_order_detail(request, order_id):
         'items': items,
         'subtotal': subtotal,
         'history': history,
+        'shadowfax_shipment': shadowfax_shipment,
         'allowed_statuses': ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED']
     }
     return render(request, "vendor/order_detail.html", context)
+
+
+def vendor_order_shadowfax_book(request, order_id):
+    """Book or cancel a Shadowfax shipment directly from Vendor Order Detail."""
+    vendor = _get_dashboard_vendor(request)
+    if not vendor:
+        return redirect("login")
+
+    if request.method == "POST":
+        order = get_object_or_404(Order, id=order_id)
+        vendor_items = order.items.filter(vendor=vendor)
+        if not vendor_items.exists():
+            messages.error(request, "Access denied.")
+            return redirect("vendor_orders")
+
+        action = request.POST.get('action', 'create').strip().lower()
+        from . import shadowfax
+        try:
+            if action == 'cancel':
+                shipment = ShadowfaxShipment.objects.filter(order=order, vendor=vendor).exclude(status='CANCELLED').order_by('-created_at').first()
+                if not shipment:
+                    messages.error(request, "No active Shadowfax shipment found to cancel.")
+                else:
+                    shadowfax.cancel_shipment(shipment, cancel_remarks="Cancelled from Seller Console")
+                    messages.success(request, f"Shadowfax shipment {shipment.awb_number} cancelled.")
+            else:
+                shipment_type = request.POST.get('shipment_type', 'FORWARD').strip().upper()
+                shipment, created = shadowfax.create_shipment(order, vendor, vendor_items, shipment_type=shipment_type)
+                if created:
+                    messages.success(request, f"Shadowfax shipment booked! AWB: {shipment.awb_number}")
+                else:
+                    messages.info(request, f"Shadowfax shipment already exists (AWB: {shipment.awb_number}).")
+        except shadowfax.ShadowfaxError as err:
+            messages.error(request, f"Shadowfax error: {err.message}")
+
+    return redirect("vendor_order_detail", order_id=order_id)
 
 
 def vendor_order_update_status(request, order_id):
@@ -537,6 +575,16 @@ def vendor_order_update_status(request, order_id):
         if new_status not in valid_statuses:
             messages.error(request, f"Invalid order status '{new_status}'.")
             return redirect(request.META.get('HTTP_REFERER', 'vendor_orders'))
+
+        if new_status in ['PROCESSING', 'SHIPPED'] and courier_name.lower() == 'shadowfax' and not tracking_number:
+            from . import shadowfax
+            try:
+                sfx_shipment, _ = shadowfax.create_shipment(order, vendor, vendor_items, shipment_type='FORWARD')
+                courier_name = 'Shadowfax'
+                tracking_number = sfx_shipment.awb_number
+            except shadowfax.ShadowfaxError as sfx_err:
+                messages.error(request, f"Shadowfax booking failed: {sfx_err.message}")
+                return redirect(request.META.get('HTTP_REFERER', 'vendor_orders'))
 
         old_status = order.status
         now = timezone.now()

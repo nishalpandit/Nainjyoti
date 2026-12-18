@@ -132,3 +132,9 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+# Shadowfax Delivery Partner Integration
+SHADOWFAX_API_TOKEN = os.environ.get('SHADOWFAX_API_TOKEN', '')
+SHADOWFAX_BASE_URL = os.environ.get('SHADOWFAX_BASE_URL', 'https://dale.staging.shadowfax.in/api').rstrip('/')
+SHADOWFAX_WEBHOOK_SECRET = os.environ.get('SHADOWFAX_WEBHOOK_SECRET', '')
+SHADOWFAX_AUTO_BOOK = os.environ.get('SHADOWFAX_AUTO_BOOK', 'false').lower() in ('1', 'true', 'yes')
