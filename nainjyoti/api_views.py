@@ -12039,3 +12039,48 @@ def api_shadowfax_webhook(request):
         "shipment": shipment.to_dict(),
     }, status=200)
 
+
+@csrf_exempt
+def api_user_shadowfax_track(request, order_id):
+    """GET /api/user/orders/<order_id>/shadowfax/track/ - Customer Shadowfax tracking."""
+    if request.method != "GET":
+        return JsonResponse({"success": False, "message": "Method not allowed. Use GET."}, status=405)
+
+    profile, auth_error = _require_user_auth(request)
+    if auth_error:
+        return auth_error
+
+    order = None
+    if str(order_id).isdigit():
+        order = Order.objects.filter(pk=int(order_id), customer=profile).first()
+    if not order:
+        order = Order.objects.filter(order_number__iexact=str(order_id).strip(), customer=profile).first()
+    if not order:
+        return JsonResponse({
+            "success": False,
+            "message": f"Order with ID '{order_id}' was not found for this customer.",
+        }, status=404)
+
+    from .models import ShadowfaxShipment
+    from . import shadowfax
+
+    shipments = list(ShadowfaxShipment.objects.filter(order=order).order_by('-created_at'))
+    if not shipments:
+        return JsonResponse({
+            "success": False,
+            "message": "No Shadowfax shipment found for this order.",
+        }, status=404)
+
+    try:
+        latest_tracking = shadowfax.track_shipment(shipments[0])
+    except shadowfax.ShadowfaxError as err:
+        return JsonResponse({"success": False, "message": err.message}, status=err.status_code)
+
+    return JsonResponse({
+        "success": True,
+        "order_id": order.id,
+        "order_number": order.order_number,
+        **latest_tracking,
+        "shipments": [s.to_dict() for s in shipments],
+    }, status=200)
+

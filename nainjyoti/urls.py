@@ -145,6 +145,7 @@ urlpatterns = [
     path('api/user/payment/status/<str:reference>/', api_views.api_user_payment_status, name='api_user_payment_status'),
     path('api/user/orders/', api_views.api_user_orders_list, name='api_user_orders_list'),
     path('api/user/orders/<int:order_id>/tracking/', api_views.api_user_order_tracking, name='api_user_order_tracking'),
+    path('api/user/orders/<str:order_id>/shadowfax/track/', api_views.api_user_shadowfax_track, name='api_user_shadowfax_track'),
     path('api/user/orders/<int:order_id>/request/', api_views.api_user_order_request_create, name='api_user_order_request_create'),
     path('api/user/orders/<int:order_id>/', api_views.api_user_order_detail, name='api_user_order_detail'),
     path('api/user/order-requests/', api_views.api_user_order_request_list, name='api_user_order_request_list'),

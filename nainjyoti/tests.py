@@ -1375,6 +1375,15 @@ class AdminDashboardCRUDTests(TestCase):
         self.assertEqual(book_resp.json()['shipment']['awb_number'], 'SFX987654321')
         self.assertFalse(book_resp.json()['shipment']['is_sandbox'])
 
+        # Customer Shadowfax track endpoint
+        cust_auth = {'HTTP_AUTHORIZATION': f'Bearer {cust.auth_token}'}
+        with override_settings(SHADOWFAX_API_TOKEN='test_sfx_token_123'):
+            with patch('urllib.request.urlopen', return_value=_FakeHTTPResp({'message': 'Success', 'order_details': {'status': 'in_transit'}, 'tracking_details': [{'status': 'in_transit'}]})):
+                cust_track = self.client.get(reverse('api_user_shadowfax_track', args=[order.id]), **cust_auth)
+        self.assertEqual(cust_track.status_code, 200)
+        self.assertEqual(cust_track.json()['shipment']['awb_number'], 'SFX987654321')
+        self.assertEqual(cust_track.json()['shipment']['status'], 'IN_TRANSIT')
+
         item = order.items.first()
         self.assertEqual(item.courier_name, 'Shadowfax')
         self.assertEqual(item.tracking_number, 'SFX987654321')
