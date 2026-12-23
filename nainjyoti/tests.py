@@ -1456,3 +1456,105 @@ class AdminDashboardCRUDTests(TestCase):
             )
             self.assertEqual(cancel_resp.status_code, 200)
             self.assertEqual(cancel_resp.json()['shipment']['status'], 'CANCELLED')
+
+    def test_admin_orders_and_payments_consoles(self):
+        self.client.force_login(self.admin_user)
+        cust_user = User.objects.create_user(username='adm_op_cust')
+        cust = UserProfile.objects.create(
+            user=cust_user,
+            first_name='Neha',
+            last_name='Kalita',
+            phone='9333300001',
+            email='neha@example.com',
+        )
+        order = Order.objects.create(
+            customer=cust,
+            customer_name='Neha Kalita',
+            customer_phone='9333300001',
+            customer_email='neha@example.com',
+            shipping_address='Zoo Road',
+            shipping_city='Guwahati',
+            shipping_state='Assam',
+            shipping_pincode='781024',
+            total_amount=Decimal('2200.00'),
+            payment_method='COD',
+            payment_status='PENDING',
+            status='PENDING',
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            vendor=self.vendor,
+            product_name=self.product.name,
+            product_sku=self.product.sku,
+            price=Decimal('2200.00'),
+            vendor_unit_price=Decimal('1980.00'),
+            commission_rate=Decimal('10.00'),
+            commission_amount=Decimal('220.00'),
+            quantity=1,
+            total_price=Decimal('2200.00'),
+        )
+        tx = PaymentTransaction.objects.create(
+            order=order,
+            customer=cust,
+            method='COD',
+            amount=Decimal('2200.00'),
+            status='PENDING',
+        )
+        payout = VendorPayout.objects.create(
+            vendor=self.vendor,
+            amount=Decimal('1000.00'),
+            bank_name='SBI',
+            account_number='123456789012',
+            ifsc_code='SBIN0001234',
+            status='PENDING',
+        )
+
+        # Orders page has KPI cards & NO add/edit/delete buttons
+        orders_page = self.client.get(reverse('admin_orders'))
+        self.assertEqual(orders_page.status_code, 200)
+        orders_html = orders_page.content.decode('utf-8')
+        self.assertIn('Gross Order Value', orders_html)
+        self.assertNotIn('Add order', orders_html)
+        self.assertNotIn('title="Delete order"', orders_html)
+
+        # Order detail JSON dossier returns full customer, payment, items, commission info
+        dossier_resp = self.client.get(reverse('admin_order_detail_json', args=[order.id]))
+        self.assertEqual(dossier_resp.status_code, 200)
+        dossier = dossier_resp.json()['order']
+        self.assertEqual(dossier['payment']['reference'], tx.reference)
+        self.assertEqual(len(dossier['items']), 1)
+
+        # Admin status update reconciles COD payment & creates earning + notification
+        upd_resp = self.client.post(
+            reverse('admin_order_update_status', args=[order.id]),
+            {'status': 'DELIVERED', 'courier_name': 'Shadowfax', 'tracking_number': 'SF112233'},
+        )
+        self.assertRedirects(upd_resp, reverse('admin_orders'))
+        order.refresh_from_db()
+        self.assertEqual(order.status, 'DELIVERED')
+        self.assertEqual(order.payment_status, 'PAID')
+        self.assertTrue(VendorEarning.objects.filter(vendor=self.vendor, order=order, status='AVAILABLE').exists())
+
+        # Payments page shows both tabs with NO add/edit/delete buttons
+        tx_page = self.client.get(reverse('admin_payments'), {'tab': 'transactions'})
+        self.assertEqual(tx_page.status_code, 200)
+        tx_html = tx_page.content.decode('utf-8')
+        self.assertIn(tx.reference, tx_html)
+        self.assertNotIn('Add payout', tx_html)
+        self.assertNotIn('title="Delete payout"', tx_html)
+
+        pay_page = self.client.get(reverse('admin_payments'), {'tab': 'payouts'})
+        self.assertEqual(pay_page.status_code, 200)
+        self.assertIn(payout.payout_number, pay_page.content.decode('utf-8'))
+
+        # Admin settles payout with UTR
+        settle_resp = self.client.post(
+            reverse('admin_payout_update', args=[payout.id]),
+            {'status': 'COMPLETED', 'utr_number': 'SBI261223001', 'admin_notes': 'NEFT settled'},
+        )
+        self.assertRedirects(settle_resp, f"{reverse('admin_payments')}?tab=payouts")
+        payout.refresh_from_db()
+        self.assertEqual(payout.status, 'COMPLETED')
+        self.assertEqual(payout.utr_number, 'SBI261223001')
+        self.assertIsNotNone(payout.processed_at)

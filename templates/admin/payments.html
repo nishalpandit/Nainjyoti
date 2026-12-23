@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Assam Crafts Admin | Payments</title>
+  <title>Assam Crafts Admin | Payments &amp; Settlements</title>
   <link rel="icon" type="image/png" href="{% static 'img/logo.png' %}">
   <link rel="shortcut icon" type="image/png" href="{% static 'img/logo.png' %}">
   <link rel="apple-touch-icon" href="{% static 'img/logo.png' %}">
@@ -18,9 +18,9 @@
 
   <div class="workspace">
     <header class="topbar">
-      <div><span class="crumb">Marketplace / </span><strong>Payments</strong></div>
+      <div><span class="crumb">Marketplace / </span><strong>Payments &amp; Settlements</strong></div>
       <div class="top-right">
-        <span class="date-label">Today · IST</span>
+        <span class="date-label">Today &middot; IST</span>
         <a class="notification" href="{% url 'admin_notifications' %}" aria-label="Notifications"><i class="fa-regular fa-bell"></i></a>
         <div class="avatar">AS</div>
       </div>
@@ -30,77 +30,346 @@
       {% if messages %}
         {% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}
       {% endif %}
-      <section class="card">
-        <div class="card-head">
-          <form method="get" class="filters d-flex gap-2">
-            <input class="form-control" type="search" name="q" value="{{ search_query }}" placeholder="Search payout ref or vendor" aria-label="Search records">
-            <select class="form-select" name="status" onchange="this.form.submit()">
-              <option value="ALL" {% if status_filter == 'ALL' %}selected{% endif %}>All statuses</option>
-              <option value="COMPLETED" {% if status_filter == 'COMPLETED' %}selected{% endif %}>Completed</option>
-              <option value="PENDING" {% if status_filter == 'PENDING' %}selected{% endif %}>Pending review</option>
-              <option value="PROCESSING" {% if status_filter == 'PROCESSING' %}selected{% endif %}>Processing bank</option>
-              <option value="REJECTED" {% if status_filter == 'REJECTED' %}selected{% endif %}>Rejected</option>
-            </select>
-            <button class="btn btn-outline-secondary" type="submit"><i class="fa-solid fa-filter me-2"></i>Filter</button>
-          </form>
-          <div class="d-flex align-items-center gap-3">
-            <span class="record-count">Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ total_count }} settlement{{ total_count|pluralize }}</span>
-            <a class="btn btn-dark btn-sm" href="{% url 'admin:nainjyoti_vendorpayout_add' %}"><i class="fa-solid fa-plus me-1"></i>Add payout</a>
-          </div>
-        </div>
 
-        <div class="table-responsive">
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Payout Ref</th>
-                <th>Vendor</th>
-                <th>Bank Info</th>
-                <th>Amount</th>
-                <th>UTR / Bank Ref</th>
-                <th>Status</th>
-                <th>Requested Date</th>
-                <th class="text-end">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for payout in payouts %}
-              <tr>
-                <td><strong>{{ payout.payout_number }}</strong></td>
-                <td>{{ payout.vendor_name }}</td>
-                <td>{{ payout.bank_info }}</td>
-                <td>{{ payout.amount_formatted }}</td>
-                <td><code>{{ payout.utr_number }}</code></td>
-                <td><span class="pill {{ payout.status_pill }}">{{ payout.status_display }}</span></td>
-                <td>{{ payout.requested_at|date:"d M Y" }}</td>
-                <td class="text-end"><div class="d-inline-flex gap-1">
-                  <a class="btn btn-sm btn-outline-primary" href="{% url 'admin:nainjyoti_vendorpayout_change' payout.id %}" title="Edit payout"><i class="fa-solid fa-pen-to-square"></i></a>
-                  <form method="post" action="{% url 'admin_payout_delete' payout.id %}" onsubmit="return confirm('Permanently delete payout {{ payout.payout_number|escapejs }}? This cannot be undone.');">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger" title="Delete payout"><i class="fa-solid fa-trash"></i></button></form>
-                </div></td>
-              </tr>
-              {% empty %}
-              <tr>
-                <td colspan="8" class="text-center py-4 text-muted">No payout records found matching filter.</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+      <!-- Financial KPI Summary -->
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">Total Collected</div>
+            <div class="kpi-value">{{ kpi_collected }}</div>
+            <div class="kpi-sub">Customer paid orders</div>
+          </div>
+          <div class="kpi-icon forest"><i class="fa-solid fa-circle-check"></i></div>
         </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">Pending Collection</div>
+            <div class="kpi-value">{{ kpi_pending_collection }}</div>
+            <div class="kpi-sub">{{ kpi_failed_count }} failed / refunded</div>
+          </div>
+          <div class="kpi-icon amber"><i class="fa-solid fa-hourglass-half"></i></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">Pending Vendor Payouts</div>
+            <div class="kpi-value">{{ kpi_pending_payouts_amt }}</div>
+            <div class="kpi-sub">{{ kpi_pending_payouts_count }} request{{ kpi_pending_payouts_count|pluralize }} awaiting action</div>
+          </div>
+          <div class="kpi-icon rose"><i class="fa-solid fa-building-columns"></i></div>
+        </div>
+        <div class="kpi-card">
+          <div>
+            <div class="kpi-label">Settled to Vendors</div>
+            <div class="kpi-value">{{ kpi_settled_payouts_amt }}</div>
+            <div class="kpi-sub">{{ kpi_settled_payouts_count }} completed transfer{{ kpi_settled_payouts_count|pluralize }}</div>
+          </div>
+          <div class="kpi-icon blue"><i class="fa-solid fa-wallet"></i></div>
+        </div>
+      </section>
+
+      <section class="card overflow-hidden">
+        <!-- Tabs -->
+        <nav class="payment-tabs" aria-label="Payments sections">
+          <a href="{% url 'admin_payments' %}?tab=transactions" class="payment-tab {% if active_tab == 'transactions' %}active{% endif %}">
+            <i class="fa-solid fa-credit-card"></i>
+            <span>Customer Payment Transactions</span>
+          </a>
+          <a href="{% url 'admin_payments' %}?tab=payouts" class="payment-tab {% if active_tab == 'payouts' %}active{% endif %}">
+            <i class="fa-solid fa-money-bill-transfer"></i>
+            <span>Vendor Settlements &amp; Payouts</span>
+            {% if kpi_pending_payouts_count %}
+              <span class="pill amber ms-1">{{ kpi_pending_payouts_count }}</span>
+            {% endif %}
+          </a>
+        </nav>
+
+        {% if active_tab == 'transactions' %}
+          <div class="card-head flex-wrap gap-2">
+            <form method="get" class="filters">
+              <input type="hidden" name="tab" value="transactions">
+              <input class="form-control form-control-sm" type="search" name="q" value="{{ search_query }}" placeholder="Search ref, order #, customer, gateway ID">
+              <select class="form-select form-select-sm" name="method" onchange="this.form.submit()">
+                <option value="ALL" {% if method_filter == 'ALL' %}selected{% endif %}>All methods</option>
+                <option value="ONLINE" {% if method_filter == 'ONLINE' %}selected{% endif %}>Online</option>
+                <option value="COD" {% if method_filter == 'COD' %}selected{% endif %}>COD</option>
+              </select>
+              <select class="form-select form-select-sm" name="status" onchange="this.form.submit()">
+                <option value="ALL" {% if status_filter == 'ALL' %}selected{% endif %}>All statuses</option>
+                <option value="PAID" {% if status_filter == 'PAID' %}selected{% endif %}>Paid</option>
+                <option value="PENDING" {% if status_filter == 'PENDING' %}selected{% endif %}>Pending</option>
+                <option value="INITIATED" {% if status_filter == 'INITIATED' %}selected{% endif %}>Initiated</option>
+                <option value="FAILED" {% if status_filter == 'FAILED' %}selected{% endif %}>Failed</option>
+                <option value="REFUNDED" {% if status_filter == 'REFUNDED' %}selected{% endif %}>Refunded</option>
+              </select>
+              <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+              {% if search_query or status_filter != 'ALL' or method_filter != 'ALL' %}
+                <a class="btn btn-sm btn-link text-decoration-none text-muted" href="{% url 'admin_payments' %}?tab=transactions">Reset</a>
+              {% endif %}
+            </form>
+            <span class="record-count">Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ total_count }} transaction{{ total_count|pluralize }}</span>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Payment Ref</th>
+                  <th>Order #</th>
+                  <th>Customer</th>
+                  <th>Method &amp; Gateway</th>
+                  <th>Gateway IDs</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for tx in transactions %}
+                <tr>
+                  <td><strong class="font-monospace text-dark">{{ tx.reference }}</strong></td>
+                  <td>
+                    <a href="{% url 'admin_orders' %}?q={{ tx.order_number|urlencode }}" class="fw-semibold text-decoration-none font-monospace text-success">
+                      {{ tx.order_number }}
+                    </a>
+                  </td>
+                  <td>
+                    <div class="fw-semibold text-dark">{{ tx.customer_name }}</div>
+                    {% if tx.customer_phone %}<span class="cell-sub">{{ tx.customer_phone }}</span>{% endif %}
+                  </td>
+                  <td>
+                    <span class="pill muted">{{ tx.method }}</span>
+                    <span class="cell-sub">{{ tx.provider }}</span>
+                  </td>
+                  <td>
+                    {% if tx.provider_payment_id %}
+                      <div class="font-monospace small">{{ tx.provider_payment_id }}</div>
+                    {% else %}
+                      <span class="text-muted small">&mdash;</span>
+                    {% endif %}
+                    {% if tx.provider_order_id %}
+                      <span class="cell-sub font-monospace">{{ tx.provider_order_id }}</span>
+                    {% endif %}
+                  </td>
+                  <td><strong class="text-dark">{{ tx.amount_formatted }}</strong></td>
+                  <td><span class="pill {{ tx.status_pill }}">{{ tx.status_display }}</span></td>
+                  <td>
+                    <div>{{ tx.created_at|date:"d M Y, h:i A" }}</div>
+                    {% if tx.paid_at %}<span class="cell-sub text-success">Paid {{ tx.paid_at|date:"d M Y" }}</span>{% endif %}
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="8" class="text-center py-5 text-muted">
+                    <i class="fa-solid fa-receipt fa-2x mb-2 d-block text-secondary"></i>
+                    No customer payment transactions found.
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="card-head flex-wrap gap-2">
+            <form method="get" class="filters">
+              <input type="hidden" name="tab" value="payouts">
+              <input class="form-control form-control-sm" type="search" name="q" value="{{ search_query }}" placeholder="Search payout ref, vendor, bank, UTR">
+              <select class="form-select form-select-sm" name="status" onchange="this.form.submit()">
+                <option value="ALL" {% if status_filter == 'ALL' %}selected{% endif %}>All statuses</option>
+                <option value="PENDING" {% if status_filter == 'PENDING' %}selected{% endif %}>Pending Approval</option>
+                <option value="PROCESSING" {% if status_filter == 'PROCESSING' %}selected{% endif %}>Processing Bank</option>
+                <option value="COMPLETED" {% if status_filter == 'COMPLETED' %}selected{% endif %}>Completed</option>
+                <option value="REJECTED" {% if status_filter == 'REJECTED' %}selected{% endif %}>Rejected</option>
+              </select>
+              <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+              {% if search_query or status_filter != 'ALL' %}
+                <a class="btn btn-sm btn-link text-decoration-none text-muted" href="{% url 'admin_payments' %}?tab=payouts">Reset</a>
+              {% endif %}
+            </form>
+            <span class="record-count">Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ total_count }} settlement{{ total_count|pluralize }}</span>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Payout Ref</th>
+                  <th>Vendor</th>
+                  <th>Bank Account</th>
+                  <th>Amount</th>
+                  <th>UTR / Reference</th>
+                  <th>Status</th>
+                  <th>Requested / Processed</th>
+                  <th class="text-end">Details</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for payout in payouts %}
+                <tr>
+                  <td><strong class="font-monospace text-dark">{{ payout.payout_number }}</strong></td>
+                  <td>
+                    <div class="fw-semibold text-dark">{{ payout.vendor_name }}</div>
+                    <span class="cell-sub">{{ payout.vendor_code }}{% if payout.vendor_phone %} &middot; {{ payout.vendor_phone }}{% endif %}</span>
+                  </td>
+                  <td>
+                    <div class="fw-medium">{{ payout.bank_name }}</div>
+                    <span class="cell-sub font-monospace">{{ payout.account_masked }} &middot; {{ payout.ifsc_code }}</span>
+                  </td>
+                  <td><strong class="text-dark">{{ payout.amount_formatted }}</strong></td>
+                  <td>
+                    {% if payout.utr_number %}
+                      <code class="fw-semibold">{{ payout.utr_number }}</code>
+                    {% else %}
+                      <span class="text-muted small">Pending</span>
+                    {% endif %}
+                  </td>
+                  <td><span class="pill {{ payout.status_pill }}">{{ payout.status_display }}</span></td>
+                  <td>
+                    <div>{{ payout.requested_at|date:"d M Y, h:i A" }}</div>
+                    {% if payout.processed_at %}<span class="cell-sub text-success">Processed {{ payout.processed_at|date:"d M Y" }}</span>{% endif %}
+                  </td>
+                  <td class="text-end">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-dark"
+                      data-id="{{ payout.id }}"
+                      data-number="{{ payout.payout_number }}"
+                      data-vendor="{{ payout.vendor_name }}"
+                      data-code="{{ payout.vendor_code }}"
+                      data-phone="{{ payout.vendor_phone }}"
+                      data-email="{{ payout.vendor_email }}"
+                      data-bank="{{ payout.bank_name }}"
+                      data-account="{{ payout.account_number }}"
+                      data-ifsc="{{ payout.ifsc_code }}"
+                      data-amount="{{ payout.amount_formatted }}"
+                      data-status="{{ payout.status }}"
+                      data-status-display="{{ payout.status_display }}"
+                      data-utr="{{ payout.utr_number }}"
+                      data-notes="{{ payout.admin_notes }}"
+                      data-requested="{{ payout.requested_at|date:'d M Y, h:i A' }}"
+                      data-processed="{% if payout.processed_at %}{{ payout.processed_at|date:'d M Y, h:i A' }}{% else %}Not processed yet{% endif %}"
+                      onclick="openPayoutModal(this)"
+                    >
+                      <i class="fa-regular fa-eye me-1"></i>Manage
+                    </button>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="8" class="text-center py-5 text-muted">
+                    <i class="fa-solid fa-money-bill-transfer fa-2x mb-2 d-block text-secondary"></i>
+                    No vendor payout settlements found.
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+
         {% include "admin/pagination.html" %}
       </section>
 
       <footer>
-  <span style="font-size: 13px; font-weight: 500; color: #4b5563; display: inline-flex; align-items: center; gap: 6px;">
-    Designed &amp; Developed by
-    <a href="https://www.brightcodess.com/" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; text-decoration: none;">
-      <img src="{% static 'img/brightcode.png' %}" alt="Brightcode" class="brightcode-logo" style="height: 20px; vertical-align: middle; display: inline-block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
-      <span style="display: none; color: red; font-weight: 700; font-family: sans-serif; font-size: 14px;">Brightcode</span>
-    </a>
-  </span>
-</footer>
+        <span style="font-size: 13px; font-weight: 500; color: #4b5563; display: inline-flex; align-items: center; gap: 6px;">
+          Designed &amp; Developed by
+          <a href="https://www.brightcodess.com/" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; text-decoration: none;">
+            <img src="{% static 'img/brightcode.png' %}" alt="Brightcode" class="brightcode-logo" style="height: 20px; vertical-align: middle; display: inline-block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+            <span style="display: none; color: red; font-weight: 700; font-family: sans-serif; font-size: 14px;">Brightcode</span>
+          </a>
+        </span>
+      </footer>
     </main>
   </div>
+
+  <!-- Vendor Settlement Details & Processing Modal -->
+  <div class="modal fade" id="payoutDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content" style="border-radius:14px;border:none;box-shadow:0 16px 40px rgba(0,0,0,0.18);">
+        <div class="modal-header py-3 px-4" style="background:#f7f9f6;border-bottom:1px solid #edf0eb;">
+          <div>
+            <h5 class="modal-title fs-6 fw-bold text-dark mb-0" id="pmTitle">Settlement Details</h5>
+            <small class="text-muted" id="pmSubtitle">Review bank details and update payout status</small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form method="post" id="payoutUpdateForm">
+          {% csrf_token %}
+          <div class="modal-body p-4" style="background:#fafbf9;">
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <div class="bg-white border rounded-3 p-3 h-100">
+                  <div class="small fw-bold text-uppercase text-muted mb-2">Vendor Information</div>
+                  <div class="fw-bold text-dark" id="pmVendor"></div>
+                  <div class="small text-muted" id="pmVendorMeta"></div>
+                  <div class="small text-muted mt-2">Requested: <strong class="text-dark" id="pmRequested"></strong></div>
+                  <div class="small text-muted">Processed: <strong class="text-dark" id="pmProcessed"></strong></div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="bg-white border rounded-3 p-3 h-100">
+                  <div class="small fw-bold text-uppercase text-muted mb-2">Bank Settlement Account</div>
+                  <div class="fw-bold text-dark" id="pmBank"></div>
+                  <div class="small font-monospace mt-1">A/C: <strong id="pmAccount"></strong></div>
+                  <div class="small font-monospace">IFSC: <strong id="pmIfsc"></strong></div>
+                  <div class="mt-2 fs-5 fw-bold text-success" id="pmAmount"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white border rounded-3 p-3">
+              <div class="small fw-bold text-uppercase text-muted mb-3">Update Settlement Status</div>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold text-muted">Status</label>
+                  <select class="form-select form-select-sm" name="status" id="pmStatus">
+                    <option value="PENDING">Pending Approval</option>
+                    <option value="PROCESSING">Processing Bank Transfer</option>
+                    <option value="COMPLETED">Completed / Settled</option>
+                    <option value="REJECTED">Rejected</option>
+                  </select>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold text-muted">UTR / Bank Reference Number</label>
+                  <input type="text" class="form-control form-control-sm font-monospace" name="utr_number" id="pmUtr" placeholder="e.g. HDFC26122300981">
+                </div>
+                <div class="col-12">
+                  <label class="form-label small fw-semibold text-muted">Admin Notes / Remarks</label>
+                  <textarea class="form-control form-control-sm" name="admin_notes" id="pmNotes" rows="2" placeholder="Optional transfer remarks or rejection reason..."></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer py-2 px-4 bg-light border-0">
+            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+            <button type="submit" class="btn btn-sm btn-success px-3"><i class="fa-solid fa-check me-1"></i>Save Settlement Update</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="{% static 'admin/js/admin.js' %}"></script>
+  <script>
+    const payoutModal = new bootstrap.Modal(document.getElementById('payoutDetailModal'));
+    function openPayoutModal(btn) {
+      const d = btn.dataset;
+      document.getElementById('payoutUpdateForm').action = `/admin-dashboard/payments/${d.id}/update/`;
+      document.getElementById('pmTitle').innerText = `Settlement ${d.number}`;
+      document.getElementById('pmSubtitle').innerText = `Current status: ${d.statusDisplay}`;
+      document.getElementById('pmVendor').innerText = d.vendor;
+      document.getElementById('pmVendorMeta').innerText = [d.code, d.phone, d.email].filter(Boolean).join(' · ');
+      document.getElementById('pmRequested').innerText = d.requested;
+      document.getElementById('pmProcessed').innerText = d.processed;
+      document.getElementById('pmBank').innerText = d.bank;
+      document.getElementById('pmAccount').innerText = d.account;
+      document.getElementById('pmIfsc').innerText = d.ifsc;
+      document.getElementById('pmAmount').innerText = d.amount;
+      document.getElementById('pmStatus').value = d.status;
+      document.getElementById('pmUtr').value = d.utr || '';
+      document.getElementById('pmNotes').value = d.notes || '';
+      payoutModal.show();
+    }
+  </script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import user_passes_test
@@ -1954,48 +1955,104 @@ def admin_product_delete(request, product_id):
 
 @admin_required
 def admin_orders(request):
-    """Admin Orders Management."""
+    """Admin Orders Management Console (read-first dossier view, no add/edit/delete clutter)."""
     search_query = request.GET.get("q", "").strip()
     status_filter = request.GET.get("status", "ALL").upper()
+    payment_method_filter = request.GET.get("payment_method", "ALL").upper()
+    payment_status_filter = request.GET.get("payment_status", "ALL").upper()
 
-    orders_qs = Order.objects.all().select_related('customer').prefetch_related('items__vendor').order_by('-created_at')
+    all_orders_qs = Order.objects.all()
+    kpi_total_orders = all_orders_qs.count()
+    kpi_pending_orders = all_orders_qs.filter(status__in=['PENDING', 'CONFIRMED', 'PROCESSING', 'CANCEL_REQUESTED', 'RETURN_REQUESTED']).count()
+    kpi_fulfilled_orders = all_orders_qs.filter(status__in=['SHIPPED', 'DELIVERED']).count()
+    kpi_gross_value = all_orders_qs.exclude(status='CANCELLED').aggregate(t=Sum('total_amount'))['t'] or Decimal('0.00')
+
+    orders_qs = (
+        Order.objects.all()
+        .select_related('customer', 'payment_transaction')
+        .prefetch_related('items__vendor', 'shadowfax_shipments', 'customer_requests')
+        .order_by('-created_at')
+    )
     if search_query:
         orders_qs = orders_qs.filter(
             Q(order_number__icontains=search_query) |
             Q(customer_name__icontains=search_query) |
-            Q(customer_phone__icontains=search_query)
-        )
+            Q(customer_phone__icontains=search_query) |
+            Q(customer_email__icontains=search_query) |
+            Q(shipping_city__icontains=search_query) |
+            Q(items__vendor__business_name__icontains=search_query) |
+            Q(items__tracking_number__icontains=search_query) |
+            Q(shadowfax_shipments__awb_number__icontains=search_query)
+        ).distinct()
     if status_filter in ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED', 'CANCEL_REQUESTED', 'RETURN_REQUESTED']:
         orders_qs = orders_qs.filter(status=status_filter)
+    if payment_method_filter in ['COD', 'ONLINE']:
+        orders_qs = orders_qs.filter(payment_method=payment_method_filter)
+    if payment_status_filter in ['PENDING', 'PAID', 'FAILED', 'REFUNDED']:
+        orders_qs = orders_qs.filter(payment_status=payment_status_filter)
 
     p_data = paginate_queryset(request, orders_qs, default_page_size=10)
 
+    def _status_pill(st_val):
+        st_u = (st_val or '').upper()
+        if st_u in ['DELIVERED', 'PAID', 'COMPLETED']:
+            return 'green'
+        if st_u in ['SHIPPED', 'DISPATCHED', 'IN_TRANSIT', 'OUT_FOR_DELIVERY']:
+            return 'blue'
+        if st_u in ['PROCESSING', 'CONFIRMED', 'PENDING', 'INITIATED', 'CANCEL_REQUESTED', 'RETURN_REQUESTED']:
+            return 'amber'
+        return 'rose'
+
     orders_list = []
     for o in p_data['page_items']:
-        vendors = {item.vendor.business_name for item in o.items.all() if item.vendor}
-        vendor_name = ", ".join(list(vendors)[:2]) if vendors else "Direct"
-        st = o.status.upper()
-        if st == 'DELIVERED':
-            pill = 'green'
-        elif st in ['SHIPPED', 'DISPATCHED']:
-            pill = 'blue'
-        elif st in ['PROCESSING', 'CONFIRMED']:
-            pill = 'amber'
-        elif st in ['PENDING', 'CANCEL_REQUESTED', 'RETURN_REQUESTED']:
-            pill = 'amber'
+        items_all = list(o.items.all())
+        vendors = sorted({item.vendor.business_name for item in items_all if item.vendor})
+        vendor_display = ", ".join(vendors[:2]) if vendors else "Direct"
+        extra_vendors = max(0, len(vendors) - 2)
+        total_qty = sum(item.quantity for item in items_all)
+
+        shipments = list(o.shadowfax_shipments.all())
+        latest_sfx = shipments[0] if shipments else None
+        courier_name = ''
+        tracking_no = ''
+        if latest_sfx:
+            courier_name = 'Shadowfax'
+            tracking_no = latest_sfx.awb_number
         else:
-            pill = 'rose'
+            for item in items_all:
+                if item.courier_name or item.tracking_number:
+                    courier_name = item.courier_name
+                    tracking_no = item.tracking_number
+                    break
+
+        active_req = next((r for r in o.customer_requests.all() if r.status == 'PENDING'), None)
+        pay_tx = getattr(o, 'payment_transaction', None)
 
         orders_list.append({
             'id': o.id,
             'order_number': o.order_number,
             'created_at': o.created_at,
             'customer_name': o.customer_name,
-            'vendor_name': vendor_name,
+            'customer_phone': o.customer_phone,
+            'shipping_location': f"{o.shipping_city}, {o.shipping_state}".strip(', '),
+            'vendor_name': vendor_display,
+            'extra_vendors': extra_vendors,
+            'item_count': len(items_all),
+            'total_qty': total_qty,
+            'courier_name': courier_name,
+            'tracking_number': tracking_no,
+            'sfx_status': latest_sfx.status if latest_sfx else '',
+            'sfx_is_sandbox': latest_sfx.is_sandbox if latest_sfx else False,
+            'payment_method': o.payment_method,
+            'payment_status': o.payment_status,
+            'payment_pill': _status_pill(o.payment_status),
+            'payment_reference': pay_tx.reference if pay_tx else '',
             'amount_formatted': format_inr(o.total_amount),
             'status': o.status,
             'status_display': o.get_status_display(),
-            'status_pill': pill,
+            'status_pill': _status_pill(o.status),
+            'has_pending_request': active_req is not None,
+            'pending_request_type': active_req.request_type if active_req else '',
         })
 
     return render(request, "admin/orders.html", {
@@ -2007,7 +2064,203 @@ def admin_orders(request):
         "total_count": p_data['total_count'],
         "search_query": search_query,
         "status_filter": status_filter,
+        "payment_method_filter": payment_method_filter,
+        "payment_status_filter": payment_status_filter,
+        "kpi_total_orders": kpi_total_orders,
+        "kpi_pending_orders": kpi_pending_orders,
+        "kpi_fulfilled_orders": kpi_fulfilled_orders,
+        "kpi_gross_value": format_inr(kpi_gross_value),
+        "allowed_statuses": ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED'],
     })
+
+
+@admin_required
+def admin_order_detail_json(request, order_id):
+    """Return full order dossier (customer, address, items, commission, payment, Shadowfax, timeline)."""
+    order = get_object_or_404(
+        Order.objects.select_related('customer', 'payment_transaction')
+        .prefetch_related('items__vendor', 'items__product', 'items__variant', 'shadowfax_shipments__vendor', 'status_history__vendor', 'customer_requests'),
+        id=order_id,
+    )
+    items_data = []
+    total_commission = Decimal('0.00')
+    total_vendor_net = Decimal('0.00')
+    for it in order.items.all():
+        comm_amt = Decimal(str(it.commission_amount or 0))
+        vendor_net = Decimal(str(it.vendor_unit_price or 0)) * it.quantity
+        total_commission += comm_amt
+        total_vendor_net += vendor_net
+        items_data.append({
+            'id': it.id,
+            'product_name': it.product_name,
+            'product_sku': it.product_sku,
+            'variant_title': it.variant_title or '',
+            'vendor_name': it.vendor.business_name if it.vendor else 'Direct',
+            'quantity': it.quantity,
+            'unit_price': format_inr(it.price),
+            'vendor_net': format_inr(vendor_net),
+            'commission_rate': f"{float(it.commission_rate or 0):.2f}%",
+            'commission_amount': format_inr(comm_amt),
+            'total_price': format_inr(it.total_price),
+            'status': it.status,
+            'status_display': it.get_status_display(),
+            'courier_name': it.courier_name or '',
+            'tracking_number': it.tracking_number or '',
+            'dispatch_date': it.dispatch_date.strftime('%d %b %Y, %I:%M %p') if it.dispatch_date else None,
+            'delivery_date': it.delivery_date.strftime('%d %b %Y, %I:%M %p') if it.delivery_date else None,
+        })
+
+    pay_tx = getattr(order, 'payment_transaction', None)
+    payment_data = {
+        'reference': pay_tx.reference if pay_tx else 'N/A',
+        'method': order.payment_method,
+        'status': order.payment_status,
+        'provider': (pay_tx.provider or '—') if pay_tx else '—',
+        'provider_order_id': (pay_tx.provider_order_id or '—') if pay_tx else '—',
+        'provider_payment_id': (pay_tx.provider_payment_id or '—') if pay_tx else '—',
+        'amount': format_inr(pay_tx.amount if pay_tx else order.total_amount),
+        'paid_at': pay_tx.paid_at.strftime('%d %b %Y, %I:%M %p') if (pay_tx and pay_tx.paid_at) else '—',
+    }
+
+    shipments_data = []
+    for s in order.shadowfax_shipments.all():
+        shipments_data.append({
+            'id': s.id,
+            'vendor_name': s.vendor.business_name if s.vendor else 'Vendor',
+            'shipment_type': s.shipment_type,
+            'client_order_id': s.client_order_id,
+            'awb_number': s.awb_number,
+            'status': s.status,
+            'status_display': s.get_status_display(),
+            'tracking_url': s.tracking_url,
+            'is_sandbox': s.is_sandbox,
+            'created_at': s.created_at.strftime('%d %b %Y, %I:%M %p') if s.created_at else '',
+        })
+
+    timeline_data = []
+    for h in order.status_history.all().order_by('-created_at'):
+        timeline_data.append({
+            'old_status': h.old_status or '—',
+            'new_status': h.new_status,
+            'vendor_name': h.vendor.business_name if h.vendor else 'Admin / System',
+            'notes': h.notes or '',
+            'created_at': h.created_at.strftime('%d %b %Y, %I:%M %p') if h.created_at else '',
+        })
+
+    requests_data = []
+    for r in order.customer_requests.all().order_by('-created_at'):
+        requests_data.append({
+            'request_number': r.request_number,
+            'request_type': r.get_request_type_display(),
+            'status': r.get_status_display(),
+            'reason': r.reason,
+            'created_at': r.created_at.strftime('%d %b %Y, %I:%M %p') if r.created_at else '',
+        })
+
+    return JsonResponse({
+        'success': True,
+        'order': {
+            'id': order.id,
+            'order_number': order.order_number,
+            'status': order.status,
+            'status_display': order.get_status_display(),
+            'total_amount': format_inr(order.total_amount),
+            'total_commission': format_inr(total_commission),
+            'total_vendor_net': format_inr(total_vendor_net),
+            'created_at': order.created_at.strftime('%d %b %Y, %I:%M %p') if order.created_at else '',
+            'customer': {
+                'name': order.customer_name,
+                'phone': order.customer_phone,
+                'email': order.customer_email or 'Not provided',
+                'address': order.shipping_address,
+                'city': order.shipping_city,
+                'state': order.shipping_state,
+                'pincode': order.shipping_pincode,
+            },
+            'payment': payment_data,
+            'items': items_data,
+            'shadowfax_shipments': shipments_data,
+            'timeline': timeline_data,
+            'requests': requests_data,
+        },
+    }, status=200)
+
+
+@admin_required
+@require_POST
+def admin_order_update_status(request, order_id):
+    """Update order fulfillment status, tracking details, reconcile COD/earnings, and notify customer."""
+    order = get_object_or_404(Order.objects.prefetch_related('items__vendor'), id=order_id)
+    new_status = request.POST.get('status', '').strip().upper()
+    courier_name = request.POST.get('courier_name', '').strip()
+    tracking_number = request.POST.get('tracking_number', '').strip()
+    notes = request.POST.get('notes', '').strip()
+
+    valid_statuses = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED']
+    if new_status not in valid_statuses:
+        messages.error(request, f"Invalid status '{new_status}'.")
+        return redirect("admin_orders")
+
+    old_status = order.status
+    now = timezone.now()
+    with transaction.atomic():
+        for it in order.items.all():
+            it.status = new_status
+            if courier_name:
+                it.courier_name = courier_name
+            if tracking_number:
+                it.tracking_number = tracking_number
+            if new_status == 'SHIPPED' and not it.dispatch_date:
+                it.dispatch_date = now
+            elif new_status == 'DELIVERED' and not it.delivery_date:
+                it.delivery_date = now
+            it.save()
+
+            if new_status == 'DELIVERED' and it.vendor:
+                earning, created = VendorEarning.objects.get_or_create(
+                    vendor=it.vendor,
+                    order=order,
+                    order_item=it,
+                    defaults={
+                        'gross_amount': it.total_price,
+                        'commission_rate': it.commission_rate,
+                        'commission_amount': it.commission_amount,
+                        'net_amount': it.vendor_unit_price * it.quantity,
+                        'status': 'AVAILABLE',
+                        'cleared_at': now,
+                    },
+                )
+                if not created:
+                    earning.status = 'AVAILABLE'
+                    earning.cleared_at = now
+                    earning.save()
+            elif new_status in ('CANCELLED', 'RETURNED'):
+                VendorEarning.objects.filter(order=order, order_item=it).update(status='REFUNDED')
+
+        order.status = new_status
+        if new_status == 'DELIVERED' and order.payment_method == 'COD':
+            order.payment_status = 'PAID'
+        order.save()
+
+        OrderStatusHistory.objects.create(
+            order=order,
+            old_status=old_status,
+            new_status=new_status,
+            notes=notes or f"Status updated from {old_status} to {new_status} by Admin.",
+        )
+
+        if old_status != new_status:
+            from .api_views import _notify_customer_order_status
+            _notify_customer_order_status(
+                order,
+                new_status,
+                vendor_name='Assam Crafts',
+                courier_name=courier_name,
+                tracking_number=tracking_number,
+            )
+
+    messages.success(request, f"Order {order.order_number} updated to {new_status}.")
+    return redirect("admin_orders")
 
 
 @admin_required
@@ -2023,46 +2276,115 @@ def admin_order_delete(request, order_id):
 
 @admin_required
 def admin_payments(request):
-    """Admin Payments & Settlements Directory."""
+    """Admin Payments & Vendor Settlements Console."""
+    active_tab = request.GET.get("tab", "transactions").strip().lower()
+    if active_tab not in ['transactions', 'payouts']:
+        active_tab = 'transactions'
     search_query = request.GET.get("q", "").strip()
     status_filter = request.GET.get("status", "ALL").upper()
+    method_filter = request.GET.get("method", "ALL").upper()
 
-    payouts_qs = VendorPayout.objects.all().select_related('vendor').order_by('-requested_at')
-    if search_query:
-        payouts_qs = payouts_qs.filter(
-            Q(payout_number__icontains=search_query) |
-            Q(vendor__business_name__icontains=search_query) |
-            Q(utr_number__icontains=search_query)
-        )
-    if status_filter in ['PENDING', 'PROCESSING', 'COMPLETED', 'REJECTED']:
-        payouts_qs = payouts_qs.filter(status=status_filter)
+    # KPI Summary
+    all_tx = PaymentTransaction.objects.all()
+    kpi_collected = all_tx.filter(status='PAID').aggregate(t=Sum('amount'))['t'] or Decimal('0.00')
+    kpi_pending_collection = all_tx.filter(status__in=['PENDING', 'INITIATED']).aggregate(t=Sum('amount'))['t'] or Decimal('0.00')
+    kpi_failed_count = all_tx.filter(status__in=['FAILED', 'REFUNDED']).count()
 
-    p_data = paginate_queryset(request, payouts_qs, default_page_size=10)
+    all_payouts = VendorPayout.objects.all()
+    kpi_pending_payouts_qs = all_payouts.filter(status__in=['PENDING', 'PROCESSING'])
+    kpi_pending_payouts_amt = kpi_pending_payouts_qs.aggregate(t=Sum('amount'))['t'] or Decimal('0.00')
+    kpi_pending_payouts_count = kpi_pending_payouts_qs.count()
+    kpi_settled_payouts_amt = all_payouts.filter(status='COMPLETED').aggregate(t=Sum('amount'))['t'] or Decimal('0.00')
+    kpi_settled_payouts_count = all_payouts.filter(status='COMPLETED').count()
 
+    def _pill_for(st_val):
+        st_u = (st_val or '').upper()
+        if st_u in ['PAID', 'COMPLETED']:
+            return 'green'
+        if st_u in ['PENDING', 'INITIATED', 'PROCESSING']:
+            return 'amber'
+        if st_u == 'REFUNDED':
+            return 'blue'
+        return 'rose'
+
+    transactions_list = []
     payouts_list = []
-    for p in p_data['page_items']:
-        st = p.status.upper()
-        if st == 'COMPLETED':
-            pill = 'green'
-        elif st in ['PROCESSING', 'PENDING']:
-            pill = 'amber'
-        else:
-            pill = 'rose'
 
-        payouts_list.append({
-            'id': p.id,
-            'payout_number': p.payout_number,
-            'vendor_name': p.vendor.business_name if p.vendor else 'Vendor',
-            'bank_info': f"{p.bank_name} ({p.account_number[-4:] if p.account_number else '****'})",
-            'amount_formatted': format_inr(p.amount),
-            'utr_number': p.utr_number or 'Pending Ref',
-            'status': p.status,
-            'status_display': p.get_status_display(),
-            'status_pill': pill,
-            'requested_at': p.requested_at,
-        })
+    if active_tab == 'transactions':
+        tx_qs = PaymentTransaction.objects.all().select_related('order', 'customer').order_by('-created_at')
+        if search_query:
+            tx_qs = tx_qs.filter(
+                Q(reference__icontains=search_query) |
+                Q(order__order_number__icontains=search_query) |
+                Q(order__customer_name__icontains=search_query) |
+                Q(order__customer_phone__icontains=search_query) |
+                Q(provider_payment_id__icontains=search_query) |
+                Q(provider_order_id__icontains=search_query)
+            )
+        if method_filter in ['COD', 'ONLINE']:
+            tx_qs = tx_qs.filter(method=method_filter)
+        if status_filter in ['INITIATED', 'PENDING', 'PAID', 'FAILED', 'CANCELLED', 'REFUNDED']:
+            tx_qs = tx_qs.filter(status=status_filter)
+
+        p_data = paginate_queryset(request, tx_qs, default_page_size=10)
+        for tx in p_data['page_items']:
+            transactions_list.append({
+                'id': tx.id,
+                'reference': tx.reference,
+                'order_id': tx.order_id,
+                'order_number': tx.order.order_number if tx.order else '—',
+                'customer_name': tx.order.customer_name if tx.order else (tx.customer.full_name if tx.customer else '—'),
+                'customer_phone': tx.order.customer_phone if tx.order else (tx.customer.phone if tx.customer else ''),
+                'method': tx.method,
+                'provider': tx.provider or '—',
+                'provider_payment_id': tx.provider_payment_id or '',
+                'provider_order_id': tx.provider_order_id or '',
+                'amount_formatted': format_inr(tx.amount),
+                'status': tx.status,
+                'status_display': tx.get_status_display(),
+                'status_pill': _pill_for(tx.status),
+                'paid_at': tx.paid_at,
+                'created_at': tx.created_at,
+            })
+    else:
+        payouts_qs = VendorPayout.objects.all().select_related('vendor', 'vendor__user').order_by('-requested_at')
+        if search_query:
+            payouts_qs = payouts_qs.filter(
+                Q(payout_number__icontains=search_query) |
+                Q(vendor__business_name__icontains=search_query) |
+                Q(utr_number__icontains=search_query) |
+                Q(bank_name__icontains=search_query) |
+                Q(account_number__icontains=search_query)
+            )
+        if status_filter in ['PENDING', 'PROCESSING', 'COMPLETED', 'REJECTED']:
+            payouts_qs = payouts_qs.filter(status=status_filter)
+
+        p_data = paginate_queryset(request, payouts_qs, default_page_size=10)
+        for p in p_data['page_items']:
+            payouts_list.append({
+                'id': p.id,
+                'payout_number': p.payout_number,
+                'vendor_name': p.vendor.business_name if p.vendor else 'Vendor',
+                'vendor_code': p.vendor.vendor_code if p.vendor else '',
+                'vendor_phone': p.vendor.phone if p.vendor else '',
+                'vendor_email': p.vendor.user.email if (p.vendor and p.vendor.user) else '',
+                'bank_name': p.bank_name,
+                'account_number': p.account_number,
+                'account_masked': f"••••{p.account_number[-4:]}" if p.account_number else '—',
+                'ifsc_code': p.ifsc_code,
+                'amount_formatted': format_inr(p.amount),
+                'utr_number': p.utr_number or '',
+                'admin_notes': p.admin_notes or '',
+                'status': p.status,
+                'status_display': p.get_status_display(),
+                'status_pill': _pill_for(p.status),
+                'requested_at': p.requested_at,
+                'processed_at': p.processed_at,
+            })
 
     return render(request, "admin/payments.html", {
+        "active_tab": active_tab,
+        "transactions": transactions_list,
         "payouts": payouts_list,
         "page_obj": p_data['page_obj'],
         "paginator": p_data['paginator'],
@@ -2071,7 +2393,40 @@ def admin_payments(request):
         "total_count": p_data['total_count'],
         "search_query": search_query,
         "status_filter": status_filter,
+        "method_filter": method_filter,
+        "kpi_collected": format_inr(kpi_collected),
+        "kpi_pending_collection": format_inr(kpi_pending_collection),
+        "kpi_failed_count": kpi_failed_count,
+        "kpi_pending_payouts_amt": format_inr(kpi_pending_payouts_amt),
+        "kpi_pending_payouts_count": kpi_pending_payouts_count,
+        "kpi_settled_payouts_amt": format_inr(kpi_settled_payouts_amt),
+        "kpi_settled_payouts_count": kpi_settled_payouts_count,
     })
+
+
+@admin_required
+@require_POST
+def admin_payout_update(request, payout_id):
+    """Approve, process, complete (with UTR), or reject a vendor settlement request."""
+    payout = get_object_or_404(VendorPayout.objects.select_related('vendor'), id=payout_id)
+    new_status = request.POST.get('status', '').strip().upper()
+    utr_number = request.POST.get('utr_number', '').strip()
+    admin_notes = request.POST.get('admin_notes', '').strip()
+
+    if new_status not in ['PENDING', 'PROCESSING', 'COMPLETED', 'REJECTED']:
+        messages.error(request, f"Invalid settlement status '{new_status}'.")
+        return redirect(f"{reverse('admin_payments')}?tab=payouts")
+
+    payout.status = new_status
+    if utr_number:
+        payout.utr_number = utr_number
+    payout.admin_notes = admin_notes
+    if new_status in ['COMPLETED', 'REJECTED']:
+        payout.processed_at = timezone.now()
+    payout.save()
+
+    messages.success(request, f"Settlement {payout.payout_number} updated to {payout.get_status_display()}.")
+    return redirect(f"{reverse('admin_payments')}?tab=payouts")
 
 
 @admin_required
