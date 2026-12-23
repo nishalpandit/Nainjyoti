@@ -1,17 +1,17 @@
 .rate-badge {
   min-width: 150px;
   padding: 11px 16px;
-  border: 1px solid #dbe5d7;
+  border: 1px solid #f2cfd4;
   border-radius: 10px;
-  background: #eef5e9;
+  background: #fdf2f3;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
 }
 
-.rate-badge span { color: #718077; font-size: 10px; }
-.rate-badge strong { color: #254633; font-size: 20px; }
+.rate-badge span { color: #64748b; font-size: 10.5px; }
+.rate-badge strong { color: #8b1e2d; font-size: 20px; }
 
 .commission-summary {
   display: grid;
@@ -31,10 +31,10 @@
   box-shadow: 0 3px 12px #1e362708;
 }
 
-.summary-card.featured { background: #f1f6ed; border-color: #d7e4d0; }
+.summary-card.featured { background: #fdf2f3; border-color: #f2cfd4; }
 .summary-card > div { display: flex; flex-direction: column; min-width: 0; }
-.summary-card small { color: #79877e; font-size: 10px; margin-bottom: 3px; }
-.summary-card strong { color: #1d2e25; font-size: 18px; }
+.summary-card small { color: #64748b; font-size: 10.5px; margin-bottom: 3px; }
+.summary-card strong { color: #0f172a; font-size: 18px; }
 
 .summary-icon {
   width: 36px;
@@ -48,7 +48,7 @@
 .summary-icon.green { background: #e8f2e4; color: #47704e; }
 .summary-icon.amber { background: #fff3db; color: #9a6f21; }
 .summary-icon.blue { background: #e8f0f3; color: #4b7180; }
-.summary-icon.dark { background: #294536; color: #fff; }
+.summary-icon.dark { background: #8b1e2d; color: #fff; }
 
 .safe-pill,
 .record-count,
@@ -75,10 +75,10 @@
 .commission-input .input-group-text { background: #f3f6f1; border-color: #dfe5de; font-weight: 700; color: #526258; }
 
 .formula-box {
-  border: 1px solid #dfe9da;
+  border: 1px solid #f2cfd4;
   border-radius: 10px;
   padding: 18px;
-  background: linear-gradient(135deg, #f7faf5, #eef5e9);
+  background: linear-gradient(135deg, #fff7f8, #fdf2f3);
 }
 
 .formula-title { font-size: 10px; font-weight: 750; color: #536359; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 12px; }
@@ -87,7 +87,7 @@
 .formula-line { color: #6d7971; font-size: 11px; }
 .formula-line b { color: #91a097; }
 .live-example { margin-top: 11px; font-size: 17px; color: #34483d; }
-.live-example strong { padding: 5px 10px; border-radius: 7px; background: #294536; color: #fff; }
+.live-example strong { padding: 5px 10px; border-radius: 7px; background: #8b1e2d; color: #fff; }
 
 .impact-note {
   display: flex;

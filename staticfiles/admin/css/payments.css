@@ -29,13 +29,13 @@
 .kpi-value {
   font-size: 20px;
   font-weight: 800;
-  color: #192b23;
+  color: #0f172a;
   line-height: 1.1;
 }
 
 .kpi-sub {
   font-size: 11px;
-  color: #7a857d;
+  color: #64748b;
   margin-top: 3px;
 }
 
@@ -48,24 +48,24 @@
   font-size: 16px;
 }
 
-.kpi-icon.forest { background: #eaf3e8; color: #2f5e39; }
-.kpi-icon.amber { background: #fbf2df; color: #997021; }
-.kpi-icon.blue { background: #eaf1f5; color: #36647e; }
-.kpi-icon.rose { background: #f7eae6; color: #9f4634; }
+.kpi-icon.forest { background: #fdf2f3; color: #8b1e2d; }
+.kpi-icon.amber { background: #fffbeb; color: #b45309; }
+.kpi-icon.blue { background: #eff6ff; color: #1d4ed8; }
+.kpi-icon.rose { background: #fef2f2; color: #b91c1c; }
 
 .payment-tabs {
   display: flex;
   gap: 8px;
   padding: 14px 18px 0;
-  border-bottom: 1px solid #edf0eb;
-  background: #fafbf8;
+  border-bottom: 1px solid #e5e7eb;
+  background: #f8fafc;
 }
 
 .payment-tab {
   padding: 10px 16px;
   font-size: 12.5px;
   font-weight: 700;
-  color: #6b766e;
+  color: #64748b;
   text-decoration: none;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
@@ -75,12 +75,12 @@
 }
 
 .payment-tab:hover {
-  color: #192b23;
+  color: #0f172a;
 }
 
 .payment-tab.active {
-  color: #192b23;
-  border-bottom-color: #2f5e39;
+  color: #8b1e2d;
+  border-bottom-color: #8b1e2d;
   background: #fff;
   border-radius: 8px 8px 0 0;
 }

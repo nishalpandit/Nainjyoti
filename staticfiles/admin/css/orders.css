@@ -29,7 +29,7 @@
 .kpi-value {
   font-size: 20px;
   font-weight: 800;
-  color: #192b23;
+  color: #0f172a;
   line-height: 1.1;
 }
 
@@ -42,10 +42,10 @@
   font-size: 16px;
 }
 
-.kpi-icon.forest { background: #eaf3e8; color: #2f5e39; }
-.kpi-icon.amber { background: #fbf2df; color: #997021; }
-.kpi-icon.blue { background: #eaf1f5; color: #36647e; }
-.kpi-icon.dark { background: #edf0ed; color: #192b23; }
+.kpi-icon.forest { background: #fdf2f3; color: #8b1e2d; }
+.kpi-icon.amber { background: #fffbeb; color: #b45309; }
+.kpi-icon.blue { background: #eff6ff; color: #1d4ed8; }
+.kpi-icon.dark { background: #f1f5f9; color: #0f172a; }
 
 .filters {
   display: flex;

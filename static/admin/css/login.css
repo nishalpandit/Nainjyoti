@@ -1,13 +1,13 @@
 /* Nainjyoti Admin - Login Page Styles */
 :root {
-  --ink: #202b27;
-  --muted: #829089;
-  --line: #e9ece7;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --line: #e5e7eb;
   --paper: #fff;
-  --canvas: #f4f5f1;
-  --forest: #244536;
-  --accent: #cde4b8;
-  --gold: #d4a64a;
+  --canvas: #f4f6f8;
+  --forest: #8b1e2d;
+  --accent: #f6c970;
+  --gold: #f6c970;
 }
 
 * {
@@ -18,7 +18,7 @@ body {
   margin: 0;
   background: var(--canvas);
   color: var(--ink);
-  font: 13px/1.5 Inter, "Avenir Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 13.5px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 .login-body {
@@ -27,7 +27,7 @@ body {
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  background: radial-gradient(ellipse at 15% 20%, #e4eddd, transparent 40%), #f3f5f0;
+  background: radial-gradient(ellipse at 15% 20%, #f9e4e7, transparent 42%), radial-gradient(ellipse at 85% 80%, #fef3c7, transparent 40%), #f4f6f8;
 }
 
 .login-brand {
@@ -35,13 +35,13 @@ body {
   align-items: center;
   gap: 10px;
   margin-bottom: 22px;
-  font-size: 19px;
-  color: #294536;
+  font-size: 20px;
+  color: #5c131e;
 }
 
 .login-brand .brand-mark {
-  background: #294536;
-  color: #d6e7c8;
+  background: #5c131e;
+  color: #f6c970;
   width: 35px;
   height: 35px;
   border-radius: 11px;
@@ -50,7 +50,7 @@ body {
 }
 
 .login-brand > b span {
-  color: #73906d;
+  color: #8b1e2d;
   font-weight: 500;
   margin-left: 4px;
 }
@@ -65,29 +65,29 @@ body {
 }
 
 .login-card .eyebrow {
-  color: #718471;
+  color: #8b1e2d;
   margin-bottom: 10px;
-  font-size: 9px;
-  font-weight: 750;
-  letter-spacing: 1.55px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
 }
 
 .login-card h1 {
-  font: 600 30px/1.15 Georgia, "Times New Roman", serif;
-  letter-spacing: -0.4px;
+  font: 800 28px/1.15 Inter, system-ui, sans-serif;
+  letter-spacing: -0.025em;
   margin: 0 0 7px;
-  color: #24372d;
+  color: #0f172a;
 }
 
 .login-card > p {
   margin: 0 0 25px;
-  color: #7f8a83;
-  font-size: 12px;
+  color: #64748b;
+  font-size: 13px;
 }
 
 .remember {
-  font-size: 10px;
-  color: #59675d;
+  font-size: 12px;
+  color: #475569;
 }
 
 .remember input {
@@ -96,8 +96,8 @@ body {
 }
 
 .login-card a {
-  font-size: 10px;
-  color: #55755b;
+  font-size: 12px;
+  color: #8b1e2d;
   text-decoration: none;
 }
 
@@ -106,12 +106,13 @@ body {
 }
 
 .login-note {
-  background: #f2f5ee;
-  color: #71806d;
-  border-radius: 6px;
-  padding: 10px;
+  background: #fdf2f3;
+  color: #6f1723;
+  border: 1px solid #f2cfd4;
+  border-radius: 8px;
+  padding: 10px 12px;
   margin-top: 17px;
-  font-size: 9px;
+  font-size: 11.5px;
 }
 
 .login-footer {
@@ -133,27 +134,28 @@ body {
 }
 
 .form-control:focus {
-  border-color: #77947c;
-  box-shadow: 0 0 0 0.17rem #77947c24;
+  border-color: #8b1e2d;
+  box-shadow: 0 0 0 3px rgba(139, 30, 45, 0.14);
 }
 
 .form-label {
-  font-size: 10px;
-  font-weight: 700;
-  color: #4d5c51;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
 }
 
 .btn-dark {
-  background: #294536;
-  border-color: #294536;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 9px 13px;
-  border-radius: 6px;
+  background: #8b1e2d;
+  border-color: #8b1e2d;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 14px;
+  border-radius: 8px;
 }
 
 .btn-dark:hover {
-  background: #1c3628;
+  background: #6f1723;
+  border-color: #6f1723;
 }
 
 .login-brand .brand-logo {
