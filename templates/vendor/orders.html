@@ -41,7 +41,7 @@
             Cancelled <span class="pill-count">{{ counts.CANCELLED }}</span>
         </a>
         <a href="?status=CANCEL_REQUESTED{% if search_query %}&q={{ search_query }}{% endif %}" class="vendor-filter-pill {% if current_status == 'CANCEL_REQUESTED' %}active{% endif %}">
-            Cancel Requests <span class="pill-count">{{ counts.CANCEL_REQUESTED }}</span>
+            Cancel Requests <span class="pill-count">{{ counts.CANCEL_REQUESTED|default:0 }}</span>
         </a>
     </div>
 

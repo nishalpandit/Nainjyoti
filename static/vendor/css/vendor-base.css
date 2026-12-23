@@ -165,7 +165,7 @@ body.vendor-panel .sidebar-nav a {
   padding: 10px 12px;
   margin: 2px 0;
   border-radius: 9px;
-  color: rgba(255, 245, 246, 0.88);
+  color: rgba(255, 245, 246, 0.92) !important;
   text-decoration: none;
   font-size: 13.5px;
   font-weight: 500;
@@ -177,13 +177,13 @@ body.vendor-panel .sidebar-nav a i {
   flex: 0 0 18px;
   text-align: center;
   font-size: 14px;
-  color: rgba(255, 224, 228, 0.72);
+  color: rgba(255, 232, 235, 0.82);
   transition: color 0.15s ease;
 }
 
 body.vendor-panel .sidebar-nav a:hover {
-  background: rgba(255, 255, 255, 0.11);
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff !important;
 }
 
 body.vendor-panel .sidebar-nav a:hover i {
@@ -191,10 +191,10 @@ body.vendor-panel .sidebar-nav a:hover i {
 }
 
 body.vendor-panel .sidebar-nav a.active {
-  background: rgba(255, 255, 255, 0.17);
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff !important;
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 
 body.vendor-panel .sidebar-nav a.active::before {
@@ -964,11 +964,11 @@ body.vendor-panel .badge-soft {
   font-weight: 600;
 }
 
-body.vendor-panel a:not(.brand):not(.btn):not(.vendor-mini-card):not(.sidebar-logout):not(.topbar-logout):not(.vendor-page-btn):not(.vendor-footer-link) {
+body.vendor-panel .main a:not(.btn):not(.vendor-page-btn):not(.vendor-footer-link):not(.vendor-filter-pill) {
   color: var(--v-brand);
 }
 
-body.vendor-panel a:not(.brand):not(.btn):not(.vendor-mini-card):not(.sidebar-logout):not(.topbar-logout):not(.vendor-page-btn):not(.vendor-footer-link):hover {
+body.vendor-panel .main a:not(.btn):not(.vendor-page-btn):not(.vendor-footer-link):not(.vendor-filter-pill):hover {
   color: var(--v-brand-hover);
 }
 
