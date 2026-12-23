@@ -1664,3 +1664,26 @@ class AdminDashboardCRUDTests(TestCase):
         self.assertEqual(dossier_resp.status_code, 200)
         dossier_reqs = dossier_resp.json()['order']['requests']
         self.assertEqual(len(dossier_reqs[0]['images']), 2)
+
+        # Vendor returns page also shows the request, proof photos, and allows decision update
+        self.vendor.status = 'APPROVED'
+        self.vendor.save(update_fields=['status'])
+        session = self.client.session
+        session['vendor_id'] = self.vendor.id
+        session['role'] = 'vendor'
+        session.save()
+        if self.vendor.user:
+            self.client.force_login(self.vendor.user)
+        v_returns = self.client.get(reverse('vendor_returns'))
+        self.assertEqual(v_returns.status_code, 200)
+        v_html = v_returns.content.decode('utf-8')
+        self.assertIn('proof-thumb-btn', v_html)
+        self.assertIn('2 photos', v_html)
+        req_obj = OrderRequest.objects.get(order=order)
+        v_upd = self.client.post(
+            reverse('vendor_return_update', args=[req_obj.id]),
+            {'status': 'APPROVED', 'admin_notes': 'Approved return pickup.'},
+        )
+        self.assertRedirects(v_upd, reverse('vendor_returns'))
+        req_obj.refresh_from_db()
+        self.assertEqual(req_obj.status, 'APPROVED')

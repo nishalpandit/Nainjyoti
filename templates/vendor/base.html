@@ -37,6 +37,9 @@
             <a class="{% block nav_orders %}{% endblock %}" href="{% url 'vendor_orders' %}">
                 <i class="fa-solid fa-bag-shopping"></i><span>Orders</span>
             </a>
+            <a class="{% block nav_returns %}{% endblock %}" href="{% url 'vendor_returns' %}">
+                <i class="fa-solid fa-arrow-rotate-left"></i><span>Returns &amp; Refunds</span>
+            </a>
             <a class="{% block nav_inventory %}{% endblock %}" href="{% url 'vendor_inventory' %}">
                 <i class="fa-solid fa-warehouse"></i><span>Inventory</span>
             </a>

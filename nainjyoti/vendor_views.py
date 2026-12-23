@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Sum, Count, Q, Avg
 from django.utils import timezone
 from django.http import HttpResponseRedirect
@@ -14,7 +15,8 @@ from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 
 from .models import (
     VendorProfile, Category, Product, ProductVariant, Order, OrderItem,
-    OrderStatusHistory, VendorEarning, VendorPayout, StockLog, ShadowfaxShipment
+    OrderRequest, Notification, OrderStatusHistory, VendorEarning, VendorPayout,
+    StockLog, ShadowfaxShipment
 )
 from .api_views import (
     _get_vendor_balance_summary,
@@ -1101,3 +1103,179 @@ def vendor_category_delete(request, category_id):
         category.delete()
         messages.success(request, f"Category '{cat_name}' deleted successfully.")
     return redirect("vendor_categories")
+
+
+# =============================================================================
+# 9. Returns & Cancellations Console
+# =============================================================================
+def vendor_order_requests(request):
+    """Review cancellation and return requests for orders belonging to this vendor."""
+    vendor = _get_dashboard_vendor(request)
+    if not vendor:
+        return redirect("login")
+
+    base_qs = OrderRequest.objects.filter(
+        Q(order_item__vendor=vendor)
+        | Q(order_item__isnull=True, order__items__vendor=vendor)
+    ).distinct()
+
+    kpi_total = base_qs.count()
+    kpi_pending = base_qs.filter(status='PENDING').count()
+    kpi_approved = base_qs.filter(status__in=['APPROVED', 'COMPLETED']).count()
+    kpi_rejected = base_qs.filter(status='REJECTED').count()
+    count_returns = base_qs.filter(request_type='RETURN').count()
+    count_cancels = base_qs.filter(request_type='CANCEL').count()
+
+    search_query = request.GET.get('q', '').strip()
+    status_filter = request.GET.get('status', 'ALL').upper()
+    type_filter = request.GET.get('type', 'ALL').upper()
+
+    requests_qs = base_qs.select_related(
+        'customer', 'order', 'order_item'
+    ).prefetch_related('images')
+
+    if search_query:
+        requests_qs = requests_qs.filter(
+            Q(request_number__icontains=search_query)
+            | Q(order__order_number__icontains=search_query)
+            | Q(customer__first_name__icontains=search_query)
+            | Q(customer__last_name__icontains=search_query)
+            | Q(reason__icontains=search_query)
+        )
+    if status_filter in dict(OrderRequest.STATUS_CHOICES):
+        requests_qs = requests_qs.filter(status=status_filter)
+    if type_filter in dict(OrderRequest.REQUEST_TYPE_CHOICES):
+        requests_qs = requests_qs.filter(request_type=type_filter)
+
+    p_data = _paginate_queryset(request, requests_qs, default_page_size=10)
+    return render(request, "vendor/returns.html", {
+        'vendor': vendor,
+        'order_requests': p_data['page_items'],
+        'page_obj': p_data['page_obj'],
+        'paginator': p_data['paginator'],
+        'querystring': p_data['querystring'],
+        'elided_page_range': p_data['elided_page_range'],
+        'page_size': p_data['page_size'],
+        'total_count': p_data['total_count'],
+        'search_query': search_query,
+        'status_filter': status_filter,
+        'type_filter': type_filter,
+        'status_choices': OrderRequest.STATUS_CHOICES,
+        'kpi_total': kpi_total,
+        'kpi_pending': kpi_pending,
+        'kpi_approved': kpi_approved,
+        'kpi_rejected': kpi_rejected,
+        'count_returns': count_returns,
+        'count_cancels': count_cancels,
+    })
+
+
+def vendor_order_request_update(request, request_id):
+    """Approve, reject, or complete a return/cancel request scoped to this vendor."""
+    vendor = _get_dashboard_vendor(request)
+    if not vendor:
+        return redirect("login")
+
+    if request.method != "POST":
+        return redirect("vendor_returns")
+
+    new_status = request.POST.get('status', '').upper()
+    if new_status not in dict(OrderRequest.STATUS_CHOICES):
+        messages.error(request, 'Select a valid request status.')
+        return redirect("vendor_returns")
+
+    with transaction.atomic():
+        order_request = get_object_or_404(
+            OrderRequest.objects.select_for_update().select_related('customer', 'order', 'order_item'),
+            id=request_id,
+        )
+        belongs = (
+            (order_request.order_item_id and order_request.order_item.vendor_id == vendor.id)
+            or (order_request.order_item_id is None and order_request.order.items.filter(vendor=vendor).exists())
+        )
+        if not belongs:
+            messages.error(request, 'Access denied. This request does not belong to your store.')
+            return redirect("vendor_returns")
+
+        order_request.status = new_status
+        order_request.admin_notes = request.POST.get('admin_notes', '').strip()
+        order_request.save(update_fields=['status', 'admin_notes', 'updated_at'])
+
+        affected_items = (
+            order_request.order.items.filter(pk=order_request.order_item_id, vendor=vendor)
+            if order_request.order_item_id
+            else order_request.order.items.filter(vendor=vendor)
+        )
+
+        if new_status in ['APPROVED', 'COMPLETED']:
+            if order_request.request_type == 'CANCEL':
+                for order_item in affected_items.select_related('product', 'variant', 'vendor'):
+                    reference_id = f"CANCEL-{order_request.request_number}-{order_item.id}"
+                    if order_item.product_id and not StockLog.objects.filter(reference_id=reference_id).exists():
+                        inventory = order_item.variant if order_item.variant_id else order_item.product
+                        previous_stock = inventory.stock_quantity
+                        inventory.stock_quantity = previous_stock + order_item.quantity
+                        update_fields = ['stock_quantity', 'updated_at']
+                        if isinstance(inventory, Product):
+                            update_fields.append('status')
+                        inventory.save(update_fields=update_fields)
+                        StockLog.objects.create(
+                            product=order_item.product,
+                            variant=order_item.variant,
+                            vendor=order_item.vendor,
+                            movement_type='RETURN',
+                            quantity_changed=order_item.quantity,
+                            previous_stock=previous_stock,
+                            new_stock=inventory.stock_quantity,
+                            reason='Stock restored after seller-approved cancellation',
+                            reference_id=reference_id,
+                        )
+                    order_item.status = 'CANCELLED'
+                    order_item.save(update_fields=['status', 'updated_at'])
+                order_request.order.status = _sync_master_order_status(order_request.order, 'CANCELLED')
+                order_request.order.save(update_fields=['status', 'updated_at'])
+            else:
+                affected_items.update(status='RETURNED')
+                order_request.order.status = _sync_master_order_status(order_request.order, 'RETURNED')
+                order_request.order.save(update_fields=['status', 'updated_at'])
+
+            OrderStatusHistory.objects.create(
+                order=order_request.order,
+                order_item=order_request.order_item,
+                vendor=vendor,
+                old_status='CANCEL_REQUESTED' if order_request.request_type == 'CANCEL' else 'RETURN_REQUESTED',
+                new_status=order_request.order.status,
+                notes=f"Seller ({vendor.business_name}) {new_status.lower()} {order_request.get_request_type_display().lower()} request ({order_request.request_number}). {order_request.admin_notes}".strip(),
+            )
+        elif new_status == 'REJECTED':
+            reverted_status = 'CONFIRMED' if order_request.request_type == 'CANCEL' else 'DELIVERED'
+            for order_item in affected_items:
+                order_item.status = reverted_status
+                order_item.save(update_fields=['status', 'updated_at'])
+            order_request.order.status = _sync_master_order_status(order_request.order, reverted_status)
+            order_request.order.save(update_fields=['status', 'updated_at'])
+
+            OrderStatusHistory.objects.create(
+                order=order_request.order,
+                order_item=order_request.order_item,
+                vendor=vendor,
+                old_status='CANCEL_REQUESTED' if order_request.request_type == 'CANCEL' else 'RETURN_REQUESTED',
+                new_status=reverted_status,
+                notes=f"Seller ({vendor.business_name}) rejected {order_request.get_request_type_display().lower()} request ({order_request.request_number}). {order_request.admin_notes}".strip(),
+            )
+
+        Notification.objects.create(
+            user=order_request.customer,
+            order=order_request.order,
+            notification_type='CANCELLATION' if order_request.request_type == 'CANCEL' else 'RETURN',
+            title=f'{order_request.get_request_type_display()} request {order_request.get_status_display().lower()}',
+            message=f'Your request {order_request.request_number} was updated to {order_request.get_status_display()}. {order_request.admin_notes}'.strip(),
+            data={
+                'request_id': order_request.id,
+                'request_number': order_request.request_number,
+                'status': new_status,
+            },
+        )
+
+    messages.success(request, f"Request {order_request.request_number} updated to {order_request.get_status_display()}.")
+    return redirect("vendor_returns")

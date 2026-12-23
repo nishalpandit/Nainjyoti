@@ -1,8 +1,8 @@
 {% extends "admin/base.html" %}
 {% load static %}
 
-{% block title %}Assam Crafts Admin | Returns &amp; Cancellations{% endblock %}
-{% block breadcrumb %}Returns &amp; Cancellations{% endblock %}
+{% block title %}Assam Crafts Admin | Returns &amp; Refunds{% endblock %}
+{% block breadcrumb %}Returns &amp; Refunds{% endblock %}
 
 {% block page_css %}
   <link href="{% static 'admin/css/returns.css' %}" rel="stylesheet">
@@ -25,34 +25,81 @@
     </div>
   </div>
 
+  <!-- KPI Summary -->
+  <section class="returns-kpi-grid">
+    <div class="returns-kpi-card">
+      <div>
+        <div class="returns-kpi-label">Total Requests</div>
+        <div class="returns-kpi-value">{{ kpi_total }}</div>
+        <div class="returns-kpi-sub">{{ count_returns }} return{{ count_returns|pluralize }} &middot; {{ count_cancels }} cancel{{ count_cancels|pluralize }}</div>
+      </div>
+      <div class="returns-kpi-icon brand"><i class="fa-solid fa-arrow-rotate-left"></i></div>
+    </div>
+    <div class="returns-kpi-card accent">
+      <div>
+        <div class="returns-kpi-label">Pending Review</div>
+        <div class="returns-kpi-value">{{ kpi_pending }}</div>
+        <div class="returns-kpi-sub">Awaiting decision</div>
+      </div>
+      <div class="returns-kpi-icon amber"><i class="fa-solid fa-hourglass-half"></i></div>
+    </div>
+    <div class="returns-kpi-card">
+      <div>
+        <div class="returns-kpi-label">Approved / Completed</div>
+        <div class="returns-kpi-value">{{ kpi_approved }}</div>
+        <div class="returns-kpi-sub">Processed requests</div>
+      </div>
+      <div class="returns-kpi-icon green"><i class="fa-solid fa-circle-check"></i></div>
+    </div>
+    <div class="returns-kpi-card">
+      <div>
+        <div class="returns-kpi-label">Rejected</div>
+        <div class="returns-kpi-value">{{ kpi_rejected }}</div>
+        <div class="returns-kpi-sub">Declined requests</div>
+      </div>
+      <div class="returns-kpi-icon rose"><i class="fa-solid fa-circle-xmark"></i></div>
+    </div>
+  </section>
+
   <section class="returns-shell">
+    <!-- Type Tabs -->
+    <nav class="returns-tabs" aria-label="Request type filter">
+      <a href="?type=ALL{% if status_filter != 'ALL' %}&status={{ status_filter }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="returns-tab {% if type_filter == 'ALL' or not type_filter %}active{% endif %}">
+        <i class="fa-solid fa-layer-group"></i><span>All Requests</span>
+        <span class="returns-tab-count">{{ kpi_total }}</span>
+      </a>
+      <a href="?type=RETURN{% if status_filter != 'ALL' %}&status={{ status_filter }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="returns-tab {% if type_filter == 'RETURN' %}active{% endif %}">
+        <i class="fa-solid fa-box-open"></i><span>Returns</span>
+        <span class="returns-tab-count">{{ count_returns }}</span>
+      </a>
+      <a href="?type=CANCEL{% if status_filter != 'ALL' %}&status={{ status_filter }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" class="returns-tab {% if type_filter == 'CANCEL' %}active{% endif %}">
+        <i class="fa-solid fa-ban"></i><span>Cancellations</span>
+        <span class="returns-tab-count">{{ count_cancels }}</span>
+      </a>
+    </nav>
+
+    <!-- Toolbar -->
     <div class="returns-toolbar">
-      <form class="row g-2 align-items-center" method="get">
-        <div class="col-md-5">
-          <div class="input-group input-group-sm">
-            <span class="input-group-text bg-white border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-            <input class="form-control border-start-0" name="q" value="{{ search_query }}" placeholder="Search request #, order #, customer, or reason">
-          </div>
+      <form class="returns-filters" method="get">
+        <input type="hidden" name="type" value="{{ type_filter }}">
+        <div class="returns-search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input class="form-control form-control-sm" type="search" name="q" value="{{ search_query }}" placeholder="Search request #, order #, customer, or reason">
         </div>
-        <div class="col-md-3">
-          <select class="form-select form-select-sm" name="type">
-            <option value="ALL">All request types</option>
-            <option value="CANCEL" {% if type_filter == 'CANCEL' %}selected{% endif %}>Cancellation</option>
-            <option value="RETURN" {% if type_filter == 'RETURN' %}selected{% endif %}>Return</option>
-          </select>
-        </div>
-        <div class="col-md-3">
-          <select class="form-select form-select-sm" name="status">
-            <option value="ALL">All statuses</option>
-            {% for value, label in status_choices %}
-              <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="col-md-1">
-          <button class="btn btn-sm btn-dark w-100" type="submit" title="Apply filters"><i class="fa-solid fa-filter"></i></button>
-        </div>
+        <select class="form-select form-select-sm" name="status" onchange="this.form.submit()">
+          <option value="ALL" {% if status_filter == 'ALL' %}selected{% endif %}>All statuses</option>
+          {% for value, label in status_choices %}
+            <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-sm btn-dark" type="submit"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+        {% if search_query or status_filter != 'ALL' or type_filter != 'ALL' %}
+          <a class="btn btn-sm btn-link text-decoration-none text-muted" href="{% url 'admin_order_requests' %}">Reset</a>
+        {% endif %}
       </form>
+      <span class="small text-muted">
+        Showing <strong class="text-dark">{{ page_obj.start_index }}–{{ page_obj.end_index }}</strong> of <strong class="text-dark">{{ total_count }}</strong> request{{ total_count|pluralize }}
+      </span>
     </div>
 
     <div class="table-responsive">
@@ -60,11 +107,11 @@
         <thead>
           <tr>
             <th>Request</th>
-            <th>Order / Customer</th>
-            <th>Reason &amp; Details</th>
+            <th>Order &amp; Customer</th>
+            <th>Reason</th>
             <th>Proof Photos</th>
             <th>Status</th>
-            <th style="min-width:340px">Admin Decision</th>
+            <th class="text-end">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -72,25 +119,31 @@
           {% with photos=item.images.all %}
           <tr>
             <td>
-              <strong class="font-monospace text-dark">{{ item.request_number }}</strong><br>
-              <span class="badge rounded-pill {% if item.request_type == 'RETURN' %}bg-info-subtle text-info-emphasis border border-info-subtle{% else %}bg-warning-subtle text-warning-emphasis border border-warning-subtle{% endif %} mt-1">
-                {{ item.get_request_type_display }}
-              </span><br>
-              <small class="text-muted">{{ item.created_at|date:'d M Y, h:i A' }}</small>
+              <strong class="font-monospace text-dark">{{ item.request_number }}</strong>
+              <div class="mt-1">
+                <span class="type-pill {% if item.request_type == 'RETURN' %}ret{% else %}can{% endif %}">
+                  <i class="fa-solid {% if item.request_type == 'RETURN' %}fa-rotate-left{% else %}fa-ban{% endif %}" style="font-size:9px;"></i>
+                  {{ item.get_request_type_display }}
+                </span>
+              </div>
+              <small class="text-muted d-block mt-1">{{ item.created_at|date:'d M Y, h:i A' }}</small>
             </td>
             <td>
-              <a href="{% url 'admin_orders' %}?q={{ item.order.order_number|urlencode }}" class="fw-bold font-monospace text-decoration-none" style="color:#8b1e2d;">
+              <a href="{% url 'admin_orders' %}?q={{ item.order.order_number|urlencode }}" class="req-order-link">
                 {{ item.order.order_number }}
-              </a><br>
-              <span class="fw-medium text-dark">{{ item.customer.full_name }}</span>
+              </a>
+              <div class="fw-semibold text-dark">{{ item.customer.full_name }}</div>
               {% if item.order_item %}
-                <br><small class="text-muted">{{ item.order_item.product_name }}{% if item.order_item.variant_title %} &middot; {{ item.order_item.variant_title }}{% endif %}</small>
+                <small class="text-muted">{{ item.order_item.product_name }}{% if item.order_item.variant_title %} &middot; {{ item.order_item.variant_title }}{% endif %}</small>
               {% endif %}
             </td>
             <td style="max-width:260px;">
-              <div class="fw-medium text-dark">{{ item.reason }}</div>
+              <div class="fw-semibold text-dark">{{ item.reason }}</div>
               {% if item.details %}
-                <small class="text-muted d-block mt-1">{{ item.details }}</small>
+                <small class="text-muted d-block text-truncate" style="max-width:240px;">{{ item.details }}</small>
+              {% endif %}
+              {% if item.admin_notes %}
+                <small class="text-success d-block mt-1"><i class="fa-regular fa-note-sticky me-1"></i>{{ item.admin_notes|truncatechars:42 }}</small>
               {% endif %}
             </td>
             <td>
@@ -101,13 +154,13 @@
                       <button
                         type="button"
                         class="proof-thumb-btn"
-                        title="View photo {{ forloop.counter }}"
+                        title="Preview photo {{ forloop.counter }}"
                         data-request="{{ item.request_number }}"
                         data-index="{{ forloop.counter0 }}"
                         data-urls="{% for p in photos %}{{ p.image_url }}{% if not forloop.last %}|{% endif %}{% endfor %}"
                         onclick="openProofLightbox(this)"
                       >
-                        <img src="{{ photo.image_url }}" alt="Return proof photo {{ forloop.counter }}">
+                        <img src="{{ photo.image_url }}" alt="Proof {{ forloop.counter }}">
                       </button>
                     {% endif %}
                   {% endfor %}
@@ -126,32 +179,48 @@
                 </div>
                 <small class="text-muted d-block mt-1">{{ photos|length }} photo{{ photos|length|pluralize }}</small>
               {% else %}
-                <span class="text-muted small">No photos</span>
+                <span class="no-photo-chip"><i class="fa-regular fa-image"></i>No photos</span>
               {% endif %}
             </td>
             <td>
-              <span class="badge rounded-pill px-2 py-1 {% if item.status == 'APPROVED' or item.status == 'COMPLETED' %}bg-success-subtle text-success border border-success-subtle{% elif item.status == 'REJECTED' %}bg-danger-subtle text-danger border border-danger-subtle{% else %}bg-warning-subtle text-warning-emphasis border border-warning-subtle{% endif %}">
+              <span class="status-pill {% if item.status == 'APPROVED' or item.status == 'COMPLETED' %}approved{% elif item.status == 'REJECTED' %}rejected{% else %}pending{% endif %}">
+                <i class="fa-solid {% if item.status == 'APPROVED' or item.status == 'COMPLETED' %}fa-check{% elif item.status == 'REJECTED' %}fa-xmark{% else %}fa-clock{% endif %}" style="font-size:9px;"></i>
                 {{ item.get_status_display }}
               </span>
             </td>
-            <td>
-              <form method="post" action="{% url 'admin_order_request_update' item.id %}" class="d-flex gap-2">
-                {% csrf_token %}
-                <select class="form-select form-select-sm" name="status" style="max-width:145px;">
-                  {% for value, label in status_choices %}
-                    <option value="{{ value }}" {% if item.status == value %}selected{% endif %}>{{ label }}</option>
-                  {% endfor %}
-                </select>
-                <input class="form-control form-control-sm" name="admin_notes" value="{{ item.admin_notes }}" placeholder="Decision notes">
-                <button class="btn btn-sm btn-primary text-nowrap" type="submit">Save</button>
-              </form>
+            <td class="text-end">
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary bg-white"
+                data-action-url="{% url 'admin_order_request_update' item.id %}"
+                data-number="{{ item.request_number }}"
+                data-type="{{ item.request_type }}"
+                data-type-display="{{ item.get_request_type_display }}"
+                data-status="{{ item.status }}"
+                data-status-display="{{ item.get_status_display }}"
+                data-order="{{ item.order.order_number }}"
+                data-order-url="{% url 'admin_orders' %}?q={{ item.order.order_number|urlencode }}"
+                data-customer="{{ item.customer.full_name }}"
+                data-phone="{{ item.customer.phone|default:'' }}"
+                data-email="{{ item.customer.email|default:'' }}"
+                data-item="{% if item.order_item %}{{ item.order_item.product_name }}{% if item.order_item.variant_title %} ({{ item.order_item.variant_title }}){% endif %}{% else %}Entire Order{% endif %}"
+                data-vendor="{% if item.order_item and item.order_item.vendor %}{{ item.order_item.vendor.business_name }}{% endif %}"
+                data-reason="{{ item.reason }}"
+                data-details="{{ item.details|default:'' }}"
+                data-notes="{{ item.admin_notes|default:'' }}"
+                data-created="{{ item.created_at|date:'d M Y, h:i A' }}"
+                data-photos="{% for p in photos %}{{ p.image_url }}{% if not forloop.last %}|{% endif %}{% endfor %}"
+                onclick="openRequestReview(this)"
+              >
+                <i class="fa-regular fa-eye me-1"></i>Review
+              </button>
             </td>
           </tr>
           {% endwith %}
           {% empty %}
           <tr>
             <td colspan="6" class="text-center text-muted py-5">
-              <i class="fa-solid fa-rotate-left fa-2x mb-2 d-block opacity-50"></i>
+              <i class="fa-solid fa-arrow-rotate-left fa-2x mb-2 d-block opacity-50"></i>
               No cancellation or return requests found.
             </td>
           </tr>
@@ -162,6 +231,83 @@
 
     {% include "admin/pagination.html" %}
   </section>
+
+  <!-- Request Review Modal -->
+  <div class="modal fade" id="requestReviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content req-modal-content">
+        <div class="req-modal-header">
+          <div>
+            <div class="small text-muted mb-1">Returns &amp; Refunds / <strong class="text-dark" id="rmCrumb">REQ</strong></div>
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <h5 class="mb-0 fw-bold text-dark font-monospace" id="rmTitle">Request</h5>
+              <span id="rmTypePill"></span>
+              <span id="rmStatusPill"></span>
+            </div>
+            <div class="small text-muted mt-1" id="rmSubtitle">Submitted date</div>
+          </div>
+          <button type="button" class="req-close-btn" data-bs-dismiss="modal">
+            <i class="fa-solid fa-xmark"></i>Close
+          </button>
+        </div>
+        <div class="req-modal-body">
+          <div class="row g-3">
+            <div class="col-lg-7">
+              <div class="req-modal-card">
+                <div class="req-modal-card-title"><i class="fa-solid fa-user text-success"></i>Order &amp; Customer</div>
+                <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
+                  <div>
+                    <div class="fw-bold text-dark" id="rmCustomer"></div>
+                    <div class="small text-muted" id="rmContact"></div>
+                  </div>
+                  <a id="rmOrderLink" href="#" class="req-order-link align-self-start">ORD</a>
+                </div>
+                <div class="border-top pt-2 mt-2 small">
+                  <span class="text-muted">Item:</span> <strong class="text-dark" id="rmItem"></strong>
+                  <div class="mt-1 d-none" id="rmVendorWrap"><span class="text-muted">Vendor:</span> <strong class="text-dark" id="rmVendor"></strong></div>
+                </div>
+              </div>
+
+              <div class="req-modal-card">
+                <div class="req-modal-card-title"><i class="fa-solid fa-message text-success"></i>Customer Reason &amp; Details</div>
+                <div class="fw-bold text-dark mb-1" id="rmReason"></div>
+                <div class="small text-muted mb-0" id="rmDetails"></div>
+              </div>
+
+              <div class="req-modal-card">
+                <div class="req-modal-card-title"><i class="fa-regular fa-images text-success"></i>Proof Photos <span class="text-muted fw-normal" id="rmPhotoCount"></span></div>
+                <div id="rmPhotosBody"></div>
+              </div>
+            </div>
+
+            <div class="col-lg-5">
+              <div class="req-modal-card">
+                <div class="req-modal-card-title"><i class="fa-solid fa-gavel text-danger"></i>Admin Decision</div>
+                <form method="post" id="rmDecisionForm">
+                  {% csrf_token %}
+                  <div class="mb-3">
+                    <label class="form-label" for="rmStatusSelect">Decision Status</label>
+                    <select class="form-select" name="status" id="rmStatusSelect">
+                      {% for value, label in status_choices %}
+                        <option value="{{ value }}">{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label" for="rmNotes">Decision Notes</label>
+                    <textarea class="form-control" name="admin_notes" id="rmNotes" rows="4" placeholder="Add approval instructions or rejection reason for the customer..."></textarea>
+                  </div>
+                  <button type="submit" class="btn btn-primary w-100">
+                    <i class="fa-solid fa-check me-1"></i>Save Decision &amp; Notify
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Proof Photo Lightbox Modal -->
   <div class="modal fade" id="proofLightboxModal" tabindex="-1" aria-hidden="true">
@@ -190,6 +336,7 @@
 
 {% block page_js %}
 <script>
+  const reviewModal = new bootstrap.Modal(document.getElementById('requestReviewModal'));
   const proofModal = new bootstrap.Modal(document.getElementById('proofLightboxModal'));
 
   function setLightboxImage(url, stripEl, idx) {
@@ -200,16 +347,11 @@
     });
   }
 
-  function openProofLightbox(btn) {
-    const reqNum = btn.dataset.request || '';
-    const urls = (btn.dataset.urls || '').split('|').filter(Boolean);
-    const startIdx = parseInt(btn.dataset.index || '0', 10) || 0;
+  function showLightbox(reqNum, urls, startIdx = 0) {
     if (!urls.length) return;
-
     document.getElementById('lightboxTitle').textContent = `Proof Photos — ${reqNum} (${urls.length})`;
     const strip = document.getElementById('lightboxStrip');
     strip.innerHTML = '';
-
     urls.forEach((url, i) => {
       const thumb = document.createElement('img');
       thumb.src = url;
@@ -217,9 +359,68 @@
       thumb.onclick = () => setLightboxImage(url, strip, i);
       strip.appendChild(thumb);
     });
-
     setLightboxImage(urls[startIdx] || urls[0], strip, Math.min(startIdx, urls.length - 1));
     proofModal.show();
+  }
+
+  function openProofLightbox(btn) {
+    const urls = (btn.dataset.urls || '').split('|').filter(Boolean);
+    const startIdx = parseInt(btn.dataset.index || '0', 10) || 0;
+    showLightbox(btn.dataset.request || '', urls, startIdx);
+  }
+
+  function openRequestReview(btn) {
+    const d = btn.dataset;
+    const urls = (d.photos || '').split('|').filter(Boolean);
+
+    document.getElementById('rmCrumb').textContent = d.number;
+    document.getElementById('rmTitle').textContent = d.number;
+    document.getElementById('rmSubtitle').textContent = `Submitted on ${d.created}`;
+    document.getElementById('rmTypePill').innerHTML = `<span class="type-pill ${d.type === 'RETURN' ? 'ret' : 'can'}">${d.typeDisplay}</span>`;
+    const stCls = (d.status === 'APPROVED' || d.status === 'COMPLETED') ? 'approved' : (d.status === 'REJECTED' ? 'rejected' : 'pending');
+    document.getElementById('rmStatusPill').innerHTML = `<span class="status-pill ${stCls}">${d.statusDisplay}</span>`;
+
+    document.getElementById('rmCustomer').textContent = d.customer;
+    document.getElementById('rmContact').textContent = [d.phone, d.email].filter(Boolean).join(' · ') || 'No contact info';
+    const orderLink = document.getElementById('rmOrderLink');
+    orderLink.textContent = d.order;
+    orderLink.href = d.orderUrl;
+    document.getElementById('rmItem').textContent = d.item;
+
+    const vendorWrap = document.getElementById('rmVendorWrap');
+    if (d.vendor) {
+      vendorWrap.classList.remove('d-none');
+      document.getElementById('rmVendor').textContent = d.vendor;
+    } else {
+      vendorWrap.classList.add('d-none');
+    }
+
+    document.getElementById('rmReason').textContent = d.reason;
+    document.getElementById('rmDetails').textContent = d.details || 'No additional details provided.';
+
+    const photosBody = document.getElementById('rmPhotosBody');
+    document.getElementById('rmPhotoCount').textContent = urls.length ? `(${urls.length})` : '';
+    if (urls.length) {
+      const grid = document.createElement('div');
+      grid.className = 'modal-photo-grid';
+      urls.forEach((url, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'modal-photo-tile';
+        b.innerHTML = `<img src="${url}" alt="Proof photo ${i + 1}">`;
+        b.onclick = () => showLightbox(d.number, urls, i);
+        grid.appendChild(b);
+      });
+      photosBody.innerHTML = '';
+      photosBody.appendChild(grid);
+    } else {
+      photosBody.innerHTML = '<div class="small text-muted"><i class="fa-regular fa-image me-1"></i>No proof photos uploaded by the customer.</div>';
+    }
+
+    document.getElementById('rmDecisionForm').action = d.actionUrl;
+    document.getElementById('rmStatusSelect').value = d.status;
+    document.getElementById('rmNotes').value = d.notes || '';
+    reviewModal.show();
   }
 </script>
 {% endblock %}

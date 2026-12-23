@@ -2693,7 +2693,17 @@ def admin_order_requests(request):
     search_query = request.GET.get('q', '').strip()
     status_filter = request.GET.get('status', 'ALL').upper()
     request_type = request.GET.get('type', 'ALL').upper()
-    requests_qs = OrderRequest.objects.select_related('customer', 'order', 'order_item').prefetch_related('images')
+    all_requests = OrderRequest.objects.all()
+    kpi_total = all_requests.count()
+    kpi_pending = all_requests.filter(status='PENDING').count()
+    kpi_approved = all_requests.filter(status__in=['APPROVED', 'COMPLETED']).count()
+    kpi_rejected = all_requests.filter(status='REJECTED').count()
+    count_returns = all_requests.filter(request_type='RETURN').count()
+    count_cancels = all_requests.filter(request_type='CANCEL').count()
+
+    requests_qs = OrderRequest.objects.select_related(
+        'customer', 'order', 'order_item', 'order_item__vendor'
+    ).prefetch_related('images')
     if search_query:
         requests_qs = requests_qs.filter(
             Q(request_number__icontains=search_query)
@@ -2708,6 +2718,7 @@ def admin_order_requests(request):
         requests_qs = requests_qs.filter(request_type=request_type)
     p_data = paginate_queryset(request, requests_qs, default_page_size=10)
     return render(request, 'admin/returns.html', {
+        'active_nav': 'returns',
         'order_requests': p_data['page_items'],
         'page_obj': p_data['page_obj'],
         'paginator': p_data['paginator'],
@@ -2718,6 +2729,12 @@ def admin_order_requests(request):
         'status_filter': status_filter,
         'type_filter': request_type,
         'status_choices': OrderRequest.STATUS_CHOICES,
+        'kpi_total': kpi_total,
+        'kpi_pending': kpi_pending,
+        'kpi_approved': kpi_approved,
+        'kpi_rejected': kpi_rejected,
+        'count_returns': count_returns,
+        'count_cancels': count_cancels,
     })
 
 
