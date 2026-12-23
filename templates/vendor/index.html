@@ -47,7 +47,7 @@
                     <div>
                         <div class="stat-label">Total Orders</div>
                         <div class="stat-value">{{ total_orders }}</div>
-                        <div class="stat-foot"><span class="fw-semibold text-primary">{{ bal_summary.pending_clearance|yesno:"Active,None" }}</span> customer orders</div>
+                        <div class="stat-foot"><span class="fw-semibold text-primary">{{ total_orders }}</span> customer order{{ total_orders|pluralize }}</div>
                     </div>
                     <div class="icon-tile success"><i class="fa-solid fa-bag-shopping"></i></div>
                 </div>

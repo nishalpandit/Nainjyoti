@@ -66,22 +66,23 @@ body.vendor-panel h6 {
 }
 
 /* =============================================================================
-   Sidebar - Clean Crisp White Navigation with High Contrast
+   Sidebar - Rich Assam Heritage Maroon with High Contrast
    ============================================================================= */
 body.vendor-panel .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
   width: var(--v-sidebar-w);
-  background: var(--v-surface);
-  color: var(--v-ink);
-  border-right: 1px solid var(--v-line);
+  background: linear-gradient(180deg, #5c131e 0%, #430c15 58%, #34080f 100%);
+  color: #ffffff;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.08);
   padding: 18px 14px 14px;
   display: flex;
   flex-direction: column;
   z-index: 1040;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -91,21 +92,22 @@ body.vendor-panel .brand {
   gap: 12px;
   padding: 6px 8px 18px;
   margin-bottom: 10px;
-  border-bottom: 1px solid #f1f5f9;
-  color: var(--v-ink);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  color: #ffffff;
 }
 
 body.vendor-panel .brand-logo-wrap {
   width: 40px;
   height: 40px;
   border-radius: 11px;
-  background: var(--v-brand-soft);
-  border: 1px solid var(--v-brand-border);
+  background: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
   display: grid;
   place-items: center;
   flex: 0 0 40px;
   overflow: hidden;
   padding: 2px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 body.vendor-panel .brand-logo {
@@ -127,7 +129,7 @@ body.vendor-panel .brand-name {
   font-size: 16px;
   font-weight: 800;
   letter-spacing: -0.025em;
-  color: var(--v-ink);
+  color: #ffffff;
   white-space: nowrap;
 }
 
@@ -135,8 +137,8 @@ body.vendor-panel .brand-tag {
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: var(--v-brand);
+  letter-spacing: 0.1em;
+  color: #f6c970;
   margin-top: 2px;
 }
 
@@ -150,8 +152,8 @@ body.vendor-panel .nav-label {
   font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--v-muted);
+  letter-spacing: 0.09em;
+  color: rgba(255, 232, 235, 0.62);
   padding: 14px 12px 6px;
 }
 
@@ -161,9 +163,9 @@ body.vendor-panel .sidebar-nav a {
   align-items: center;
   gap: 11px;
   padding: 10px 12px;
-  margin: 1px 0;
+  margin: 2px 0;
   border-radius: 9px;
-  color: #334155;
+  color: rgba(255, 245, 246, 0.88);
   text-decoration: none;
   font-size: 13.5px;
   font-weight: 500;
@@ -175,44 +177,45 @@ body.vendor-panel .sidebar-nav a i {
   flex: 0 0 18px;
   text-align: center;
   font-size: 14px;
-  color: #64748b;
+  color: rgba(255, 224, 228, 0.72);
   transition: color 0.15s ease;
 }
 
 body.vendor-panel .sidebar-nav a:hover {
-  background: #f1f5f9;
-  color: var(--v-ink);
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
 }
 
 body.vendor-panel .sidebar-nav a:hover i {
-  color: var(--v-ink);
+  color: #ffffff;
 }
 
 body.vendor-panel .sidebar-nav a.active {
-  background: var(--v-brand-soft);
-  color: var(--v-brand);
+  background: rgba(255, 255, 255, 0.17);
+  color: #ffffff;
   font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 
 body.vendor-panel .sidebar-nav a.active::before {
   content: "";
   position: absolute;
   left: -14px;
-  top: 8px;
-  bottom: 8px;
-  width: 3.5px;
+  top: 7px;
+  bottom: 7px;
+  width: 4px;
   border-radius: 0 4px 4px 0;
-  background: var(--v-brand);
+  background: #f6c970;
 }
 
 body.vendor-panel .sidebar-nav a.active i {
-  color: var(--v-brand);
+  color: #f6c970;
 }
 
 body.vendor-panel .side-bottom {
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -224,14 +227,19 @@ body.vendor-panel .vendor-mini-card {
   gap: 10px;
   padding: 9px 10px;
   border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid var(--v-line);
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 body.vendor-panel .vendor-mini-card:hover {
-  background: #f1f5f9;
-  border-color: var(--v-line-strong);
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+body.vendor-panel .vendor-mini-card .avatar-sm {
+  background: #f6c970;
+  color: #3b0911;
 }
 
 body.vendor-panel .vendor-mini-info {
@@ -245,7 +253,7 @@ body.vendor-panel .vendor-mini-info {
 body.vendor-panel .vendor-mini-name {
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--v-ink);
+  color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -253,7 +261,7 @@ body.vendor-panel .vendor-mini-name {
 
 body.vendor-panel .vendor-mini-store {
   font-size: 11px;
-  color: var(--v-muted);
+  color: rgba(255, 232, 235, 0.72);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -261,7 +269,7 @@ body.vendor-panel .vendor-mini-store {
 
 body.vendor-panel .vendor-mini-arrow {
   font-size: 11px;
-  color: var(--v-subtle);
+  color: rgba(255, 232, 235, 0.65);
 }
 
 body.vendor-panel .sidebar-logout {
@@ -270,7 +278,7 @@ body.vendor-panel .sidebar-logout {
   gap: 10px;
   padding: 9px 12px;
   border-radius: 9px;
-  color: #b91c1c;
+  color: #fecaca;
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
@@ -283,8 +291,8 @@ body.vendor-panel .sidebar-logout i {
 }
 
 body.vendor-panel .sidebar-logout:hover {
-  background: #fef2f2;
-  color: #991b1b;
+  background: rgba(239, 68, 68, 0.22);
+  color: #ffffff;
 }
 
 .vendor-sidebar-backdrop {
