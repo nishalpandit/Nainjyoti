@@ -2123,9 +2123,13 @@ def admin_order_detail_json(request, order_id):
     }
 
     shipments_data = []
+    active_vendor_ids = set()
     for s in order.shadowfax_shipments.all():
+        if s.status not in ('CANCELLED', 'FAILED') and s.shipment_type == 'FORWARD' and s.vendor_id:
+            active_vendor_ids.add(s.vendor_id)
         shipments_data.append({
             'id': s.id,
+            'vendor_id': s.vendor_id,
             'vendor_name': s.vendor.business_name if s.vendor else 'Vendor',
             'shipment_type': s.shipment_type,
             'client_order_id': s.client_order_id,
@@ -2136,6 +2140,17 @@ def admin_order_detail_json(request, order_id):
             'is_sandbox': s.is_sandbox,
             'created_at': s.created_at.strftime('%d %b %Y, %I:%M %p') if s.created_at else '',
         })
+
+    vendors_map = {}
+    for it in order.items.all():
+        if it.vendor and it.vendor_id not in vendors_map:
+            vendors_map[it.vendor_id] = {
+                'id': it.vendor_id,
+                'name': it.vendor.business_name or it.vendor.owner_name or f'Vendor #{it.vendor_id}',
+                'pincode': it.vendor.pincode or 'Not set',
+                'has_active_shipment': it.vendor_id in active_vendor_ids,
+            }
+    vendors_data = list(vendors_map.values())
 
     timeline_data = []
     for h in order.status_history.all().order_by('-created_at'):
@@ -2179,11 +2194,64 @@ def admin_order_detail_json(request, order_id):
             },
             'payment': payment_data,
             'items': items_data,
+            'vendors': vendors_data,
             'shadowfax_shipments': shipments_data,
             'timeline': timeline_data,
             'requests': requests_data,
         },
     }, status=200)
+
+
+@admin_required
+@require_POST
+def admin_order_shadowfax_book(request, order_id):
+    """Book or cancel Shadowfax shipments from the Admin Orders console."""
+    order = get_object_or_404(Order.objects.prefetch_related('items__vendor'), id=order_id)
+    action = request.POST.get('action', 'create').strip().lower()
+    from . import shadowfax
+
+    try:
+        if action == 'cancel':
+            shipment_id = request.POST.get('shipment_id', '').strip()
+            qs = ShadowfaxShipment.objects.filter(order=order).exclude(status__in=['CANCELLED', 'DELIVERED'])
+            shipment = qs.filter(id=shipment_id).first() if shipment_id.isdigit() else qs.order_by('-created_at').first()
+            if not shipment:
+                messages.error(request, "No active Shadowfax shipment found to cancel.")
+            else:
+                shadowfax.cancel_shipment(shipment, cancel_remarks="Cancelled by Admin")
+                messages.success(request, f"Shadowfax shipment {shipment.awb_number} cancelled.")
+        else:
+            vendor_id = request.POST.get('vendor_id', '').strip()
+            shipment_type = request.POST.get('shipment_type', 'FORWARD').strip().upper()
+            vendor_groups = {}
+            for it in order.items.all():
+                if not it.vendor:
+                    continue
+                if vendor_id.isdigit() and it.vendor_id != int(vendor_id):
+                    continue
+                vendor_groups.setdefault(it.vendor_id, (it.vendor, []))[1].append(it)
+
+            if not vendor_groups:
+                messages.error(request, "No matching vendor items found on this order for Shadowfax booking.")
+                return redirect("admin_orders")
+
+            booked = []
+            already = []
+            for vendor_obj, v_items in vendor_groups.values():
+                shipment, created = shadowfax.create_shipment(order, vendor_obj, v_items, shipment_type=shipment_type)
+                if created:
+                    booked.append(f"{vendor_obj.business_name} (AWB: {shipment.awb_number})")
+                else:
+                    already.append(f"{vendor_obj.business_name} (AWB: {shipment.awb_number})")
+
+            if booked:
+                messages.success(request, f"Shadowfax booked: {', '.join(booked)}.")
+            if already:
+                messages.info(request, f"Already booked: {', '.join(already)}.")
+    except shadowfax.ShadowfaxError as err:
+        messages.error(request, f"Shadowfax error: {err.message}")
+
+    return redirect("admin_orders")
 
 
 @admin_required
@@ -2194,12 +2262,31 @@ def admin_order_update_status(request, order_id):
     new_status = request.POST.get('status', '').strip().upper()
     courier_name = request.POST.get('courier_name', '').strip()
     tracking_number = request.POST.get('tracking_number', '').strip()
+    book_shadowfax = request.POST.get('book_shadowfax') in ('1', 'true', 'on', 'yes')
     notes = request.POST.get('notes', '').strip()
 
     valid_statuses = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED']
     if new_status not in valid_statuses:
         messages.error(request, f"Invalid status '{new_status}'.")
         return redirect("admin_orders")
+
+    if book_shadowfax and new_status in ('CONFIRMED', 'PROCESSING', 'SHIPPED') and not tracking_number:
+        from . import shadowfax
+        vendor_groups = {}
+        for it in order.items.all():
+            if it.vendor:
+                vendor_groups.setdefault(it.vendor_id, (it.vendor, []))[1].append(it)
+        try:
+            awbs = []
+            for vendor_obj, v_items in vendor_groups.values():
+                sfx_shipment, _ = shadowfax.create_shipment(order, vendor_obj, v_items, shipment_type='FORWARD')
+                awbs.append(sfx_shipment.awb_number)
+            if awbs:
+                courier_name = 'Shadowfax'
+                tracking_number = awbs[0]
+        except shadowfax.ShadowfaxError as err:
+            messages.error(request, f"Shadowfax booking failed: {err.message}")
+            return redirect("admin_orders")
 
     old_status = order.status
     now = timezone.now()

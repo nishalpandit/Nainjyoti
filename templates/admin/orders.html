@@ -254,19 +254,51 @@
             </tr>
           `).join('');
 
-          const sfxHtml = o.shadowfax_shipments.length
+          const unbookedVendors = (o.vendors || []).filter(v => !v.has_active_shipment);
+          const sfxShipmentsHtml = o.shadowfax_shipments.length
             ? o.shadowfax_shipments.map(s => `
-                <div class="d-flex flex-wrap justify-content-between align-items-center p-2 border rounded mb-2 bg-light" style="font-size:12px;">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 border rounded mb-2 bg-light" style="font-size:12px;">
                   <div>
-                    <strong>AWB: <span class="font-monospace">${esc(s.awb_number)}</span></strong>
+                    <strong>AWB: <span class="font-monospace">${esc(s.awb_number || 'N/A')}</span></strong>
                     <span class="pill blue ms-1">${esc(s.status_display)}</span>
                     <span class="pill muted ms-1">${esc(s.shipment_type)} · ${s.is_sandbox ? 'Sandbox' : 'Live'}</span>
                     <div class="text-muted small">Vendor: ${esc(s.vendor_name)} · Ref: <span class="font-monospace">${esc(s.client_order_id)}</span></div>
                   </div>
-                  ${s.tracking_url ? `<a href="${esc(s.tracking_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-location-dot me-1"></i>Track Shipment</a>` : ''}
+                  <div class="d-flex gap-1">
+                    ${s.tracking_url ? `<a href="${esc(s.tracking_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-location-dot me-1"></i>Track</a>` : ''}
+                    ${(s.status !== 'CANCELLED' && s.status !== 'DELIVERED' && s.status !== 'FAILED') ? `
+                      <form method="post" action="/admin-dashboard/orders/${o.id}/shadowfax/" class="d-inline" onsubmit="return confirm('Cancel Shadowfax shipment?');">
+                        <input type="hidden" name="csrfmiddlewaretoken" value="${CSRF_TOKEN}">
+                        <input type="hidden" name="action" value="cancel">
+                        <input type="hidden" name="shipment_id" value="${s.id}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Cancel AWB</button>
+                      </form>
+                    ` : ''}
+                  </div>
                 </div>
               `).join('')
-            : '<div class="text-muted small">No Shadowfax shipment booked for this order yet.</div>';
+            : '';
+
+          const sfxBookHtml = unbookedVendors.map(v => `
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 border rounded mb-2 bg-white" style="font-size:12px;">
+              <div>
+                <strong>${esc(v.name)}</strong>
+                <div class="text-muted small">Pickup PIN: <span class="font-monospace">${esc(v.pincode)}</span> &rarr; Delivery PIN: <span class="font-monospace">${esc(o.customer.pincode)}</span></div>
+              </div>
+              <form method="post" action="/admin-dashboard/orders/${o.id}/shadowfax/" class="d-inline">
+                <input type="hidden" name="csrfmiddlewaretoken" value="${CSRF_TOKEN}">
+                <input type="hidden" name="action" value="create">
+                <input type="hidden" name="vendor_id" value="${v.id}">
+                <button type="submit" class="btn btn-sm btn-dark">
+                  <i class="fa-solid fa-paper-plane me-1"></i>Book with Shadowfax
+                </button>
+              </form>
+            </div>
+          `).join('');
+
+          const sfxHtml = (sfxShipmentsHtml || sfxBookHtml)
+            ? `${sfxShipmentsHtml}${sfxBookHtml}`
+            : '<div class="text-muted small">No vendor items available for Shadowfax booking.</div>';
 
           const timelineHtml = o.timeline.length
             ? o.timeline.map(h => `
@@ -365,19 +397,34 @@
                         <option value="RETURNED" ${o.status === 'RETURNED' ? 'selected' : ''}>RETURNED</option>
                       </select>
                     </div>
+                    ${unbookedVendors.length ? `
+                      <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="book_shadowfax" value="1" id="adminAutoSfx${o.id}">
+                        <label class="form-check-label small fw-medium text-dark" for="adminAutoSfx${o.id}">
+                          Auto-book Shadowfax pickup when saving status
+                        </label>
+                      </div>
+                    ` : ''}
                     <div class="mb-2">
-                      <label class="form-label small fw-semibold text-muted mb-1">Courier Name (optional)</label>
-                      <input type="text" class="form-control form-control-sm" name="courier_name" placeholder="e.g. Shadowfax, Delhivery">
-                    </div>
-                    <div class="mb-2">
-                      <label class="form-label small fw-semibold text-muted mb-1">Tracking Number / AWB (optional)</label>
-                      <input type="text" class="form-control form-control-sm font-monospace" name="tracking_number" placeholder="e.g. SF1234567890">
-                    </div>
-                    <div class="mb-3">
                       <label class="form-label small fw-semibold text-muted mb-1">Notes (optional)</label>
                       <textarea class="form-control form-control-sm" name="notes" rows="2" placeholder="Internal dispatch or status note..."></textarea>
                     </div>
-                    <button type="submit" class="btn btn-sm btn-success w-100">
+                    <a class="small text-muted text-decoration-none d-inline-flex align-items-center gap-1 mb-2" data-bs-toggle="collapse" href="#adminManualCourier${o.id}" role="button" aria-expanded="false">
+                      <i class="fa-solid fa-chevron-right" style="font-size:10px;"></i>Use another courier (manual)
+                    </a>
+                    <div class="collapse mb-2" id="adminManualCourier${o.id}">
+                      <div class="p-2 bg-light border rounded">
+                        <div class="mb-2">
+                          <label class="form-label small fw-semibold text-muted mb-1">Courier Name</label>
+                          <input type="text" class="form-control form-control-sm" name="courier_name" placeholder="e.g. Delhivery, BlueDart">
+                        </div>
+                        <div>
+                          <label class="form-label small fw-semibold text-muted mb-1">Tracking Number / AWB</label>
+                          <input type="text" class="form-control form-control-sm font-monospace" name="tracking_number" placeholder="e.g. BD-8849102">
+                        </div>
+                      </div>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-success w-100 mt-1">
                       <i class="fa-solid fa-check me-1"></i>Update Order Status &amp; Notify Customer
                     </button>
                   </form>

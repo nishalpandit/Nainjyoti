@@ -229,17 +229,32 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="mb-3">
-                            <label class="form-label">Courier Name</label>
-                            <input class="form-control" name="courier_name" placeholder="e.g. Shadowfax, Delhivery, BlueDart">
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Tracking Number / AWB</label>
-                            <input class="form-control font-monospace" name="tracking_number" placeholder="e.g. BD-8849102">
-                        </div>
+                        {% if not shadowfax_shipment or shadowfax_shipment.status == 'CANCELLED' or shadowfax_shipment.status == 'FAILED' %}
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" name="book_shadowfax" value="1" id="detailAutoSfx">
+                                <label class="form-check-label small fw-medium text-dark" for="detailAutoSfx">
+                                    Auto-book Shadowfax pickup on status update
+                                </label>
+                            </div>
+                        {% endif %}
                         <div class="mb-3">
                             <label class="form-label">Fulfillment Notes</label>
                             <textarea class="form-control" name="notes" rows="2" placeholder="Optional comments on dispatch..."></textarea>
+                        </div>
+                        <a class="small text-secondary text-decoration-none d-inline-flex align-items-center gap-1 mb-3" data-bs-toggle="collapse" href="#detailManualCourier" role="button" aria-expanded="false">
+                            <i class="fa-solid fa-chevron-right" style="font-size:10px;"></i>Use another courier (manual)
+                        </a>
+                        <div class="collapse mb-3" id="detailManualCourier">
+                            <div class="p-3 bg-light border rounded-3">
+                                <div class="mb-2">
+                                    <label class="form-label small mb-1">Courier Name</label>
+                                    <input class="form-control form-control-sm" name="courier_name" placeholder="e.g. Delhivery, BlueDart">
+                                </div>
+                                <div>
+                                    <label class="form-label small mb-1">Tracking Number / AWB</label>
+                                    <input class="form-control form-control-sm font-monospace" name="tracking_number" placeholder="e.g. BD-8849102">
+                                </div>
+                            </div>
                         </div>
                         <button type="submit" class="btn btn-primary w-100">
                             <i class="fa-solid fa-check me-2"></i>Update Order Status

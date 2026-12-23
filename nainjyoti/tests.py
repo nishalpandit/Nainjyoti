@@ -1518,12 +1518,25 @@ class AdminDashboardCRUDTests(TestCase):
         self.assertNotIn('Add order', orders_html)
         self.assertNotIn('title="Delete order"', orders_html)
 
-        # Order detail JSON dossier returns full customer, payment, items, commission info
+        # Order detail JSON dossier returns full customer, payment, items, commission, and vendor info
         dossier_resp = self.client.get(reverse('admin_order_detail_json', args=[order.id]))
         self.assertEqual(dossier_resp.status_code, 200)
         dossier = dossier_resp.json()['order']
         self.assertEqual(dossier['payment']['reference'], tx.reference)
         self.assertEqual(len(dossier['items']), 1)
+        self.assertEqual(len(dossier['vendors']), 1)
+        self.assertFalse(dossier['vendors'][0]['has_active_shipment'])
+
+        # Admin one-click Shadowfax booking (sandbox mode)
+        with self.settings(SHADOWFAX_API_TOKEN=''):
+            sfx_book = self.client.post(
+                reverse('admin_order_shadowfax_book', args=[order.id]),
+                {'action': 'create', 'vendor_id': self.vendor.id},
+            )
+            self.assertRedirects(sfx_book, reverse('admin_orders'))
+        dossier_after = self.client.get(reverse('admin_order_detail_json', args=[order.id])).json()['order']
+        self.assertTrue(dossier_after['vendors'][0]['has_active_shipment'])
+        self.assertEqual(len(dossier_after['shadowfax_shipments']), 1)
 
         # Admin status update reconciles COD payment & creates earning + notification
         upd_resp = self.client.post(

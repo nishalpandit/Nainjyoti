@@ -462,11 +462,16 @@ def vendor_orders(request):
     for ord_obj in p_data['page_items']:
         items = ord_obj.items.filter(vendor=vendor)
         subtotal = sum(float(it.total_price) for it in items)
+        sfx_shipment = ShadowfaxShipment.objects.filter(
+            order=ord_obj,
+            vendor=vendor,
+        ).order_by('-created_at').first()
         orders_data.append({
             'order': ord_obj,
             'items': items,
             'item_count': items.count(),
-            'subtotal': subtotal
+            'subtotal': subtotal,
+            'shadowfax_shipment': sfx_shipment,
         })
 
     context = {
@@ -516,11 +521,12 @@ def vendor_order_detail(request, order_id):
 
 
 def vendor_order_shadowfax_book(request, order_id):
-    """Book or cancel a Shadowfax shipment directly from Vendor Order Detail."""
+    """Book or cancel a Shadowfax shipment directly from Vendor Orders / Order Detail."""
     vendor = _get_dashboard_vendor(request)
     if not vendor:
         return redirect("login")
 
+    next_url = request.POST.get('next', '').strip()
     if request.method == "POST":
         order = get_object_or_404(Order, id=order_id)
         vendor_items = order.items.filter(vendor=vendor)
@@ -548,6 +554,8 @@ def vendor_order_shadowfax_book(request, order_id):
         except shadowfax.ShadowfaxError as err:
             messages.error(request, f"Shadowfax error: {err.message}")
 
+    if next_url and next_url.startswith('/'):
+        return redirect(next_url)
     return redirect("vendor_order_detail", order_id=order_id)
 
 
@@ -569,6 +577,7 @@ def vendor_order_update_status(request, order_id):
         new_status = request.POST.get('status', '').strip().upper()
         courier_name = request.POST.get('courier_name', '').strip()
         tracking_number = request.POST.get('tracking_number', '').strip()
+        book_shadowfax = request.POST.get('book_shadowfax') in ('1', 'true', 'on', 'yes')
         notes = request.POST.get('notes', '').strip()
 
         valid_statuses = ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED']
@@ -576,7 +585,12 @@ def vendor_order_update_status(request, order_id):
             messages.error(request, f"Invalid order status '{new_status}'.")
             return redirect(request.META.get('HTTP_REFERER', 'vendor_orders'))
 
-        if new_status in ['PROCESSING', 'SHIPPED'] and courier_name.lower() == 'shadowfax' and not tracking_number:
+        should_book_sfx = (
+            new_status in ['CONFIRMED', 'PROCESSING', 'SHIPPED']
+            and not tracking_number
+            and (book_shadowfax or courier_name.lower() == 'shadowfax')
+        )
+        if should_book_sfx:
             from . import shadowfax
             try:
                 sfx_shipment, _ = shadowfax.create_shipment(order, vendor, vendor_items, shipment_type='FORWARD')

@@ -60,6 +60,7 @@ urlpatterns = [
     path('admin-dashboard/product-approval/', views.admin_product_approval, name='admin_product_approval'),
     path('admin-dashboard/orders/', views.admin_orders, name='admin_orders'),
     path('admin-dashboard/orders/<int:order_id>/detail-json/', views.admin_order_detail_json, name='admin_order_detail_json'),
+    path('admin-dashboard/orders/<int:order_id>/shadowfax/', views.admin_order_shadowfax_book, name='admin_order_shadowfax_book'),
     path('admin-dashboard/orders/<int:order_id>/update-status/', views.admin_order_update_status, name='admin_order_update_status'),
     path('admin-dashboard/orders/<int:order_id>/delete/', views.admin_order_delete, name='admin_order_delete'),
     path('admin-dashboard/payments/', views.admin_payments, name='admin_payments'),
