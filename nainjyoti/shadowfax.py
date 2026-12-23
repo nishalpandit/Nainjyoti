@@ -51,7 +51,7 @@ def _sfx_request(method, path, payload=None, query=None):
             err_json = json.loads(raw_text)
         except Exception:
             err_json = {'raw': raw_text}
-        msg = err_json.get('message') or err_json.get('detail') or err_json.get('error') or f"Shadowfax HTTP {exc.code}"
+        msg = err_json.get('message') or err_json.get('responseMsg') or err_json.get('detail') or err_json.get('error') or f"Shadowfax HTTP {exc.code}"
         raise ShadowfaxError(msg, status_code=exc.code, raw_response=err_json)
     except urllib.error.URLError as exc:
         raise ShadowfaxError(f"Shadowfax connection error: {exc.reason}", status_code=502)
@@ -135,8 +135,11 @@ def build_order_payload(order, vendor, vendor_items, client_order_id, shipment_t
 
     product_details = [
         {
+            'sku_id': str(it.product_sku or it.product_id or it.id),
             'sku_name': f"{it.product_name}" + (f" ({it.variant_title})" if it.variant_title else ''),
+            'quantity': int(it.quantity),
             'sku_quantity': int(it.quantity),
+            'price': float(it.price),
             'sku_price': float(it.price),
         }
         for it in items_list
@@ -156,7 +159,15 @@ def build_order_payload(order, vendor, vendor_items, client_order_id, shipment_t
         },
         'customer_details': vendor_block if shipment_type == 'REVERSE' else customer_block,
         'pickup_details': customer_block if shipment_type == 'REVERSE' else vendor_block,
-        'return_details': {'return_type': 'origin'},
+        'return_details': {
+            'name': vendor_block['name'],
+            'contact': vendor_block['contact'],
+            'address_line_1': vendor_block['address_line_1'],
+            'city': vendor_block['city'],
+            'state': vendor_block['state'],
+            'pincode': vendor_block['pincode'],
+            'return_type': 'origin',
+        },
         'product_details': product_details,
     }
 
@@ -257,7 +268,11 @@ def track_shipment(shipment):
         }
 
     _, raw_resp = _sfx_request('GET', f'/v3/clients/orders/{shipment.awb_number}/track/')
-    data_block = raw_resp.get('data') if isinstance(raw_resp.get('data'), dict) else raw_resp
+    data_block = (
+        raw_resp.get('order_details')
+        if isinstance(raw_resp.get('order_details'), dict)
+        else (raw_resp.get('data') if isinstance(raw_resp.get('data'), dict) else raw_resp)
+    )
     remote_status = data_block.get('status') or data_block.get('current_status') or ''
     if remote_status:
         mapped_ship_status, _ = map_shadowfax_status(remote_status)
@@ -268,6 +283,7 @@ def track_shipment(shipment):
     return {
         'shipment': shipment.to_dict(),
         'live': True,
+        'events': raw_resp.get('tracking_details', []) if isinstance(raw_resp, dict) else [],
         'raw': raw_resp,
     }
 
@@ -309,6 +325,7 @@ def map_shadowfax_status(raw_status):
     """Map Shadowfax webhook/tracking status string -> (ShadowfaxShipment.status, Order.status or None)."""
     norm = str(raw_status or '').strip().upper().replace(' ', '_').replace('-', '_')
     mapping = {
+        'NEW': ('CREATED', None),
         'CREATED': ('CREATED', None),
         'ORDER_CREATED': ('CREATED', None),
         'ASSIGNED': ('PICKUP_SCHEDULED', 'PROCESSING'),

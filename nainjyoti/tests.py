@@ -1361,7 +1361,7 @@ class AdminDashboardCRUDTests(TestCase):
                 return False
 
         with override_settings(SHADOWFAX_API_TOKEN='test_sfx_token_123'):
-            with patch('urllib.request.urlopen', return_value=_FakeHTTPResp({'message': 'Success', 'data': {'awb_number': 'SFX987654321'}})):
+            with patch('urllib.request.urlopen', return_value=_FakeHTTPResp({'message': 'Success', 'data': {'awb_number': 'SFX987654321'}})) as mock_open:
                 book_resp = self.client.post(
                     reverse('api_vendor_shadowfax_create', args=[order.id]),
                     data=json.dumps({'shipment_type': 'FORWARD'}),
@@ -1369,6 +1369,9 @@ class AdminDashboardCRUDTests(TestCase):
                     **vendor_auth,
                 )
         self.assertEqual(book_resp.status_code, 201)
+        sent_payload = json.loads(mock_open.call_args[0][0].data.decode('utf-8'))
+        self.assertIn('pincode', sent_payload['return_details'])
+        self.assertIn('price', sent_payload['product_details'][0])
         self.assertEqual(book_resp.json()['shipment']['awb_number'], 'SFX987654321')
         self.assertFalse(book_resp.json()['shipment']['is_sandbox'])
 

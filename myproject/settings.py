@@ -134,7 +134,7 @@ MAILERS = {
 }
 
 # Shadowfax Delivery Partner Integration
-SHADOWFAX_API_TOKEN = os.environ.get('SHADOWFAX_API_TOKEN', 'ac58e87481db1fec432ec9ffc037ff402a1b16bb')
-SHADOWFAX_BASE_URL = os.environ.get('SHADOWFAX_BASE_URL', 'https://dale.shadowfax.in/api').rstrip('/')
+SHADOWFAX_API_TOKEN = os.environ.get('SHADOWFAX_API_TOKEN', 'e6b0387670da738ccd1a1550ee75411ba83156ca')
+SHADOWFAX_BASE_URL = os.environ.get('SHADOWFAX_BASE_URL', 'https://dale.staging.shadowfax.in/api').rstrip('/')
 SHADOWFAX_WEBHOOK_SECRET = os.environ.get('SHADOWFAX_WEBHOOK_SECRET', '')
 SHADOWFAX_AUTO_BOOK = os.environ.get('SHADOWFAX_AUTO_BOOK', 'false').lower() in ('1', 'true', 'yes')
