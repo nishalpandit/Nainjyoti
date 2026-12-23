@@ -2220,6 +2220,45 @@ def admin_order_shadowfax_book(request, order_id):
             else:
                 shadowfax.cancel_shipment(shipment, cancel_remarks="Cancelled by Admin")
                 messages.success(request, f"Shadowfax shipment {shipment.awb_number} cancelled.")
+        elif action == 'sync':
+            shipment_id = request.POST.get('shipment_id', '').strip()
+            qs = ShadowfaxShipment.objects.filter(order=order).exclude(status='FAILED')
+            shipment = qs.filter(id=shipment_id).first() if shipment_id.isdigit() else qs.order_by('-created_at').first()
+            if not shipment:
+                messages.error(request, "No Shadowfax shipment found to sync.")
+            else:
+                track_data = shadowfax.track_shipment(shipment)
+                shipment.refresh_from_db()
+                mapped_order_status = None
+                if track_data.get('raw') and isinstance(track_data['raw'], dict):
+                    od = track_data['raw'].get('order_details') or {}
+                    _, mapped_order_status = shadowfax.map_shadowfax_status(od.get('status') or '')
+                if mapped_order_status and mapped_order_status != order.status:
+                    old_st = order.status
+                    now = timezone.now()
+                    for it in order.items.all():
+                        if shipment.vendor_id and it.vendor_id != shipment.vendor_id:
+                            continue
+                        it.status = mapped_order_status
+                        if mapped_order_status == 'SHIPPED' and not it.dispatch_date:
+                            it.dispatch_date = now
+                        elif mapped_order_status == 'DELIVERED' and not it.delivery_date:
+                            it.delivery_date = now
+                        it.save()
+                    order.status = mapped_order_status
+                    if order.status == 'DELIVERED' and order.payment_method == 'COD':
+                        order.payment_status = 'PAID'
+                    order.save()
+                    OrderStatusHistory.objects.create(
+                        order=order,
+                        vendor=shipment.vendor,
+                        old_status=old_st,
+                        new_status=mapped_order_status,
+                        notes=f"Auto-synced from Shadowfax by Admin (AWB: {shipment.awb_number}).",
+                    )
+                    messages.success(request, f"Synced from Shadowfax: {shipment.get_status_display()} (Order → {order.status}).")
+                else:
+                    messages.info(request, f"Shadowfax status is up to date: {shipment.get_status_display()} (AWB: {shipment.awb_number}).")
         else:
             vendor_id = request.POST.get('vendor_id', '').strip()
             shipment_type = request.POST.get('shipment_type', 'FORWARD').strip().upper()

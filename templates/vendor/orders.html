@@ -170,14 +170,22 @@
                                                             AWB: <strong class="font-monospace text-dark">{{ row.shadowfax_shipment.awb_number }}</strong>
                                                             &middot; {% if row.shadowfax_shipment.is_sandbox %}Sandbox{% else %}Live{% endif %}
                                                         </div>
-                                                        <div class="d-flex gap-2">
+                                                        <div class="d-flex flex-wrap gap-2">
+                                                            <form action="{% url 'vendor_order_shadowfax_book' row.order.id %}" method="post" class="flex-fill">
+                                                                {% csrf_token %}
+                                                                <input type="hidden" name="action" value="sync">
+                                                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                                                <button type="submit" class="btn btn-sm btn-primary w-100">
+                                                                    <i class="fa-solid fa-rotate me-1"></i>Sync Status
+                                                                </button>
+                                                            </form>
                                                             {% if row.shadowfax_shipment.tracking_url %}
                                                                 <a href="{{ row.shadowfax_shipment.tracking_url }}" target="_blank" class="btn btn-sm btn-outline-primary flex-fill">
-                                                                    <i class="fa-solid fa-location-dot me-1"></i>Track Shipment
+                                                                    <i class="fa-solid fa-location-dot me-1"></i>Track
                                                                 </a>
                                                             {% endif %}
                                                             {% if row.shadowfax_shipment.status != 'DELIVERED' %}
-                                                                <form action="{% url 'vendor_order_shadowfax_book' row.order.id %}" method="post" class="flex-fill">
+                                                                <form action="{% url 'vendor_order_shadowfax_book' row.order.id %}" method="post" class="w-100">
                                                                     {% csrf_token %}
                                                                     <input type="hidden" name="action" value="cancel">
                                                                     <input type="hidden" name="next" value="{{ request.get_full_path }}">
@@ -198,54 +206,21 @@
                                                     {% endif %}
                                                 </div>
 
-                                                <form action="{% url 'vendor_order_update_status' row.order.id %}" method="post">
-                                                    {% csrf_token %}
-                                                    <div class="mb-3">
-                                                        <label class="form-label">Order Fulfillment Status</label>
-                                                        <select class="form-select" name="status" required>
-                                                            <option value="CONFIRMED" {% if row.order.status == 'CONFIRMED' %}selected{% endif %}>CONFIRMED</option>
-                                                            <option value="PROCESSING" {% if row.order.status == 'PROCESSING' %}selected{% endif %}>PROCESSING (Packaging)</option>
-                                                            <option value="SHIPPED" {% if row.order.status == 'SHIPPED' %}selected{% endif %}>SHIPPED (In Transit)</option>
-                                                            <option value="DELIVERED" {% if row.order.status == 'DELIVERED' %}selected{% endif %}>DELIVERED (Completed)</option>
-                                                            <option value="CANCELLED" {% if row.order.status == 'CANCELLED' %}selected{% endif %}>CANCELLED</option>
-                                                        </select>
+                                                {% if row.shadowfax_shipment and row.shadowfax_shipment.status != 'CANCELLED' and row.shadowfax_shipment.status != 'FAILED' %}
+                                                    <div class="p-3 rounded-3 border bg-white small text-secondary">
+                                                        <i class="fa-solid fa-circle-check text-success me-1"></i>
+                                                        <strong class="text-dark">Managed automatically by Shadowfax.</strong> Status updates (Shipped, Out for Delivery, Delivered) sync automatically via webhook.
                                                     </div>
-
-                                                    {% if not row.shadowfax_shipment or row.shadowfax_shipment.status == 'CANCELLED' or row.shadowfax_shipment.status == 'FAILED' %}
-                                                        <div class="form-check mb-3">
-                                                            <input class="form-check-input" type="checkbox" name="book_shadowfax" value="1" id="autoSfx{{ row.order.id }}">
-                                                            <label class="form-check-label small fw-medium text-dark" for="autoSfx{{ row.order.id }}">
-                                                                Automatically book Shadowfax pickup when saving status
-                                                            </label>
-                                                        </div>
-                                                    {% endif %}
-
-                                                    <div class="mb-3">
-                                                        <label class="form-label">Status Notes</label>
-                                                        <textarea class="form-control" name="notes" rows="2" placeholder="Optional dispatch or fulfillment comments..."></textarea>
-                                                    </div>
-
-                                                    <a class="small text-secondary text-decoration-none d-inline-flex align-items-center gap-1 mb-2" data-bs-toggle="collapse" href="#manualCourier{{ row.order.id }}" role="button" aria-expanded="false">
-                                                        <i class="fa-solid fa-chevron-right" style="font-size:10px;"></i>Use another courier (manual)
-                                                    </a>
-                                                    <div class="collapse" id="manualCourier{{ row.order.id }}">
-                                                        <div class="p-3 bg-light border rounded-3 mb-2">
-                                                            <div class="mb-2">
-                                                                <label class="form-label small mb-1">Courier / Logistics Provider</label>
-                                                                <input class="form-control form-control-sm" name="courier_name" placeholder="e.g. Delhivery, BlueDart">
-                                                            </div>
-                                                            <div>
-                                                                <label class="form-label small mb-1">Tracking Number / AWB</label>
-                                                                <input class="form-control form-control-sm font-monospace" name="tracking_number" placeholder="e.g. BD-8849102">
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    <div class="d-flex justify-content-end gap-2 pt-3 border-top mt-2">
-                                                        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
-                                                        <button type="submit" class="btn btn-primary">Save Status Update</button>
-                                                    </div>
-                                                </form>
+                                                {% elif row.order.status != 'CANCELLED' and row.order.status != 'DELIVERED' %}
+                                                    <form action="{% url 'vendor_order_update_status' row.order.id %}" method="post" onsubmit="return confirm('Cancel this order?');">
+                                                        {% csrf_token %}
+                                                        <input type="hidden" name="status" value="CANCELLED">
+                                                        <input type="hidden" name="notes" value="Cancelled by seller before pickup.">
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger w-100">
+                                                            <i class="fa-solid fa-xmark me-1"></i>Cancel Order
+                                                        </button>
+                                                    </form>
+                                                {% endif %}
                                             </div>
                                         </div>
                                     </div>

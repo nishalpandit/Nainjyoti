@@ -544,6 +544,41 @@ def vendor_order_shadowfax_book(request, order_id):
                 else:
                     shadowfax.cancel_shipment(shipment, cancel_remarks="Cancelled from Seller Console")
                     messages.success(request, f"Shadowfax shipment {shipment.awb_number} cancelled.")
+            elif action == 'sync':
+                shipment = ShadowfaxShipment.objects.filter(order=order, vendor=vendor).exclude(status='FAILED').order_by('-created_at').first()
+                if not shipment:
+                    messages.error(request, "No Shadowfax shipment found to sync.")
+                else:
+                    track_data = shadowfax.track_shipment(shipment)
+                    shipment.refresh_from_db()
+                    mapped_order_status = None
+                    if track_data.get('raw') and isinstance(track_data['raw'], dict):
+                        od = track_data['raw'].get('order_details') or {}
+                        _, mapped_order_status = shadowfax.map_shadowfax_status(od.get('status') or '')
+                    if mapped_order_status and mapped_order_status != order.status:
+                        old_st = order.status
+                        now = timezone.now()
+                        for it in vendor_items:
+                            it.status = mapped_order_status
+                            if mapped_order_status == 'SHIPPED' and not it.dispatch_date:
+                                it.dispatch_date = now
+                            elif mapped_order_status == 'DELIVERED' and not it.delivery_date:
+                                it.delivery_date = now
+                            it.save()
+                        order.status = _sync_master_order_status(order, mapped_order_status)
+                        if order.status == 'DELIVERED' and order.payment_method == 'COD':
+                            order.payment_status = 'PAID'
+                        order.save()
+                        OrderStatusHistory.objects.create(
+                            order=order,
+                            vendor=vendor,
+                            old_status=old_st,
+                            new_status=mapped_order_status,
+                            notes=f"Auto-synced from Shadowfax (AWB: {shipment.awb_number}).",
+                        )
+                        messages.success(request, f"Synced from Shadowfax: {shipment.get_status_display()} (Order → {order.status}).")
+                    else:
+                        messages.info(request, f"Shadowfax status is up to date: {shipment.get_status_display()} (AWB: {shipment.awb_number}).")
             else:
                 shipment_type = request.POST.get('shipment_type', 'FORWARD').strip().upper()
                 shipment, created = shadowfax.create_shipment(order, vendor, vendor_items, shipment_type=shipment_type)
