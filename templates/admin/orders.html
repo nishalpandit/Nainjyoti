@@ -189,18 +189,24 @@
     </main>
   </div>
 
-  <!-- Rich Order Dossier Modal -->
+  <!-- Redesigned Order Dossier Modal -->
   <div class="modal fade" id="orderDossierModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-      <div class="modal-content" style="border-radius:14px;border:none;box-shadow:0 16px 40px rgba(0,0,0,0.18);">
-        <div class="modal-header py-3 px-4" style="background:#f7f9f6;border-bottom:1px solid #edf0eb;">
+      <div class="modal-content dossier-modal-content">
+        <div class="dossier-modal-header">
           <div>
-            <h5 class="modal-title fs-6 fw-bold text-dark mb-0" id="dossierOrderTitle">Order Details</h5>
-            <small class="text-muted" id="dossierOrderSubtitle">Full fulfillment, payment, and tracking summary</small>
+            <div class="dossier-crumb">Orders / <strong id="dossierOrderCrumb">Order</strong></div>
+            <div class="dossier-title-row">
+              <h5 id="dossierOrderTitle">Order Details</h5>
+              <span id="dossierOrderStatusPill"></span>
+            </div>
+            <div class="dossier-subtitle" id="dossierOrderSubtitle">Loading order summary...</div>
           </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          <button type="button" class="dossier-close-btn" data-bs-dismiss="modal" aria-label="Close">
+            <i class="fa-solid fa-xmark"></i>Close
+          </button>
         </div>
-        <div class="modal-body p-4" style="background:#fafbf9;" id="orderDossierBody">
+        <div class="modal-body dossier-body" id="orderDossierBody">
           <div class="text-center py-5 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading order details...</div>
         </div>
       </div>
@@ -219,6 +225,74 @@
       return div.innerHTML;
     }
 
+    function copyText(text, btn) {
+      if (!navigator.clipboard) return;
+      navigator.clipboard.writeText(text).then(() => {
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-check text-success"></i> Copied';
+        setTimeout(() => { btn.innerHTML = orig; }, 1800);
+      });
+    }
+
+    function getStatusPillClass(status) {
+      if (status === 'DELIVERED') return 'pill green';
+      if (status === 'SHIPPED') return 'pill blue';
+      if (status === 'PROCESSING' || status === 'PENDING') return 'pill amber';
+      if (status === 'CANCELLED' || status === 'RETURNED' || status === 'CANCEL_REQUESTED') return 'pill rose';
+      return 'pill green';
+    }
+
+    function getPaymentLabel(method) {
+      if (method === 'COD') return 'Cash on Delivery (COD)';
+      if (method === 'ONLINE') return 'Online Payment';
+      return method || 'Payment';
+    }
+
+    function buildStepperHtml(o, activeShipment) {
+      const statusOrder = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
+      let currentIdx = statusOrder.indexOf(o.status);
+      if (activeShipment) {
+        if (activeShipment.status === 'DELIVERED') currentIdx = 4;
+        else if (['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(activeShipment.status)) currentIdx = Math.max(currentIdx, 3);
+        else if (['CREATED', 'PICKUP_SCHEDULED'].includes(activeShipment.status)) currentIdx = Math.max(currentIdx, 2);
+      }
+
+      if (o.status === 'CANCELLED' || o.status === 'RETURNED') {
+        return `
+          <div class="alert alert-danger border-0 rounded-3 d-flex align-items-center gap-2 mb-0 py-2 px-3 small">
+            <i class="fa-solid fa-circle-xmark"></i>
+            <strong>Order ${esc(o.status_display)}</strong> — placed on ${esc(o.created_at)}.
+          </div>
+        `;
+      }
+
+      const historyByStatus = {};
+      (o.timeline || []).forEach(h => {
+        if (!historyByStatus[h.new_status]) historyByStatus[h.new_status] = h.created_at;
+      });
+
+      const steps = [
+        { label: 'Order Placed', icon: 'fa-check', meta: historyByStatus['PENDING'] || o.created_at, note: '' },
+        { label: 'Confirmed', icon: 'fa-check', meta: historyByStatus['CONFIRMED'] || (currentIdx >= 1 ? o.created_at : 'Upcoming'), note: activeShipment ? 'Ready for pickup' : '' },
+        { label: 'Awaiting Pickup', icon: 'fa-truck-pickup', meta: activeShipment ? activeShipment.created_at : (currentIdx >= 2 ? (historyByStatus['PROCESSING'] || 'In progress') : 'Upcoming'), note: activeShipment ? activeShipment.status_display : '' },
+        { label: 'In Transit', icon: 'fa-truck-fast', meta: historyByStatus['SHIPPED'] || (currentIdx >= 3 ? 'On the way' : 'Upcoming'), note: '' },
+        { label: 'Delivered', icon: 'fa-box-open', meta: historyByStatus['DELIVERED'] || (currentIdx >= 4 ? 'Completed' : 'Upcoming'), note: '' },
+      ];
+
+      return `<div class="order-stepper">` + steps.map((st, idx) => {
+        const cls = idx < currentIdx ? 'done' : (idx === currentIdx ? 'current' : '');
+        const iconCls = idx <= currentIdx ? 'fa-solid fa-check' : `fa-solid ${st.icon}`;
+        return `
+          <div class="order-step ${cls}">
+            <div class="step-circle"><i class="${iconCls}"></i></div>
+            <div class="step-label">${esc(st.label)}</div>
+            <div class="step-meta">${esc(st.meta)}</div>
+            ${idx === currentIdx && st.note ? `<div class="step-note">${esc(st.note)}</div>` : ''}
+          </div>
+        `;
+      }).join('') + `</div>`;
+    }
+
     function openOrderDossier(orderId) {
       const body = document.getElementById('orderDossierBody');
       body.innerHTML = '<div class="text-center py-5 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading order details...</div>';
@@ -232,209 +306,265 @@
             return;
           }
           const o = res.order;
-          document.getElementById('dossierOrderTitle').innerHTML = `Order <span class="font-monospace">${esc(o.order_number)}</span> &middot; <span class="pill blue">${esc(o.status_display)}</span>`;
-          document.getElementById('dossierOrderSubtitle').innerText = `Placed on ${o.created_at} · Total ${o.total_amount}`;
-
-          const itemsRows = o.items.map(it => `
-            <tr>
-              <td>
-                <div class="fw-semibold text-dark">${esc(it.product_name)}</div>
-                <span class="cell-sub">${it.variant_title ? esc(it.variant_title) + ' · ' : ''}SKU: ${esc(it.product_sku)}</span>
-              </td>
-              <td>${esc(it.vendor_name)}</td>
-              <td class="text-center fw-bold">${it.quantity}</td>
-              <td class="text-end">${esc(it.unit_price)}</td>
-              <td class="text-end">${esc(it.commission_amount)} <span class="cell-sub">${esc(it.commission_rate)}</span></td>
-              <td class="text-end fw-semibold text-success">${esc(it.vendor_net)}</td>
-              <td class="text-end fw-bold">${esc(it.total_price)}</td>
-              <td>
-                <span class="pill muted">${esc(it.status_display)}</span>
-                ${it.tracking_number ? `<span class="cell-sub font-monospace">${esc(it.courier_name)}: ${esc(it.tracking_number)}</span>` : ''}
-              </td>
-            </tr>
-          `).join('');
-
+          const allShipments = o.shadowfax_shipments || [];
+          const activeShipments = allShipments.filter(s => s.status !== 'FAILED');
+          const failedShipments = allShipments.filter(s => s.status === 'FAILED');
+          const primaryActiveShipment = activeShipments.find(s => s.status !== 'CANCELLED') || null;
           const unbookedVendors = (o.vendors || []).filter(v => !v.has_active_shipment);
-          const sfxShipmentsHtml = o.shadowfax_shipments.length
-            ? o.shadowfax_shipments.map(s => `
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 border rounded mb-2 bg-light" style="font-size:12px;">
-                  <div>
-                    <strong>AWB: <span class="font-monospace">${esc(s.awb_number || 'N/A')}</span></strong>
-                    <span class="pill blue ms-1">${esc(s.status_display)}</span>
-                    <span class="pill muted ms-1">${esc(s.shipment_type)} · ${s.is_sandbox ? 'Sandbox' : 'Live'}</span>
-                    <div class="text-muted small">Vendor: ${esc(s.vendor_name)} · Ref: <span class="font-monospace">${esc(s.client_order_id)}</span></div>
-                  </div>
-                  <div class="d-flex flex-wrap gap-1">
-                    ${s.status !== 'FAILED' ? `
-                      <form method="post" action="/admin-dashboard/orders/${o.id}/shadowfax/" class="d-inline">
-                        <input type="hidden" name="csrfmiddlewaretoken" value="${CSRF_TOKEN}">
-                        <input type="hidden" name="action" value="sync">
-                        <input type="hidden" name="shipment_id" value="${s.id}">
-                        <button type="submit" class="btn btn-sm btn-primary"><i class="fa-solid fa-rotate me-1"></i>Sync</button>
-                      </form>
-                    ` : ''}
-                    ${s.tracking_url ? `<a href="${esc(s.tracking_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-location-dot me-1"></i>Track</a>` : ''}
-                    ${(s.status !== 'CANCELLED' && s.status !== 'DELIVERED' && s.status !== 'FAILED') ? `
-                      <form method="post" action="/admin-dashboard/orders/${o.id}/shadowfax/" class="d-inline" onsubmit="return confirm('Cancel Shadowfax shipment?');">
-                        <input type="hidden" name="csrfmiddlewaretoken" value="${CSRF_TOKEN}">
-                        <input type="hidden" name="action" value="cancel">
-                        <input type="hidden" name="shipment_id" value="${s.id}">
-                        <button type="submit" class="btn btn-sm btn-outline-danger">Cancel AWB</button>
-                      </form>
-                    ` : ''}
+
+          document.getElementById('dossierOrderCrumb').textContent = `Order #${o.order_number}`;
+          document.getElementById('dossierOrderTitle').textContent = `Order #${o.order_number}`;
+          document.getElementById('dossierOrderStatusPill').innerHTML = `<span class="${getStatusPillClass(o.status)}"><i class="fa-solid fa-check me-1"></i>${esc(o.status_display)}</span>`;
+          document.getElementById('dossierOrderSubtitle').textContent = `Placed on ${o.created_at} · ${getPaymentLabel(o.payment.method)}`;
+
+          // Items list
+          const itemsHtml = o.items.map(it => {
+            const thumb = it.image_url
+              ? `<div class="dossier-item-thumb"><img src="${esc(it.image_url)}" alt="${esc(it.product_name)}"></div>`
+              : `<div class="dossier-item-thumb"><i class="fa-solid fa-box-open"></i></div>`;
+            return `
+              <div class="dossier-item-row">
+                ${thumb}
+                <div class="dossier-item-info">
+                  <div class="dossier-item-name">${esc(it.product_name)}${it.variant_title ? ` <span class="fw-normal text-muted">(${esc(it.variant_title)})</span>` : ''} &middot; <span class="fw-normal text-muted small font-monospace">SKU: ${esc(it.product_sku)}</span></div>
+                  <div class="dossier-item-meta">Vendor: <strong>${esc(it.vendor_name)}</strong></div>
+                  <div class="dossier-item-meta">Quantity: <strong>${it.quantity} Unit${it.quantity > 1 ? 's' : ''}</strong> &middot; <strong>${esc(it.unit_price)}</strong>${it.quantity > 1 ? ` (Total: <strong>${esc(it.total_price)}</strong>)` : ''}</div>
+                  <div class="mt-2">
+                    <span class="${getStatusPillClass(it.status)}"><i class="fa-solid fa-check me-1"></i>${esc(it.status_display)}</span>
+                    ${it.tracking_number ? `<span class="small text-muted ms-2 font-monospace">${esc(it.courier_name)}: ${esc(it.tracking_number)}</span>` : ''}
                   </div>
                 </div>
-              `).join('')
-            : '';
-
-          const sfxBookHtml = unbookedVendors.map(v => `
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 border rounded mb-2 bg-white" style="font-size:12px;">
-              <div>
-                <strong>${esc(v.name)}</strong>
-                <div class="text-muted small">Pickup PIN: <span class="font-monospace">${esc(v.pincode)}</span> &rarr; Delivery PIN: <span class="font-monospace">${esc(o.customer.pincode)}</span></div>
               </div>
-              <form method="post" action="/admin-dashboard/orders/${o.id}/shadowfax/" class="d-inline">
-                <input type="hidden" name="csrfmiddlewaretoken" value="${CSRF_TOKEN}">
-                <input type="hidden" name="action" value="create">
-                <input type="hidden" name="vendor_id" value="${v.id}">
-                <button type="submit" class="btn btn-sm btn-dark">
-                  <i class="fa-solid fa-paper-plane me-1"></i>Book with Shadowfax
-                </button>
-              </form>
+            `;
+          }).join('');
+
+          // Shadowfax shipments
+          const activeSfxHtml = activeShipments.map(s => `
+            <div class="sfx-box">
+              <div class="sfx-box-head">
+                <div class="sfx-logo-tile"><i class="fa-solid fa-bolt"></i></div>
+                <div class="flex-grow-1 min-w-0">
+                  <div class="fw-bold text-dark d-flex align-items-center flex-wrap gap-2">
+                    <span>Shadowfax Delivery</span>
+                    <span class="pill muted">${esc(s.shipment_type)} · ${s.is_sandbox ? 'Sandbox' : 'Live'}</span>
+                  </div>
+                  <div class="small text-muted mt-1">
+                    AWB Number: <strong class="text-dark font-monospace">${esc(s.awb_number || 'N/A')}</strong>
+                    ${s.awb_number ? `<button type="button" class="sfx-copy-btn" onclick="copyText('${esc(s.awb_number)}', this)"><i class="fa-regular fa-copy me-1"></i>Copy</button>` : ''}
+                  </div>
+                  <div class="small mt-1">
+                    Live Status: <span class="text-success fw-semibold"><i class="fa-solid fa-check me-1"></i>${esc(s.status_display)}</span>
+                    <span class="text-muted"> · Vendor: ${esc(s.vendor_name)}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="sfx-actions">
+                ${s.tracking_url ? `<a href="${esc(s.tracking_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm sfx-btn-track"><i class="fa-solid fa-location-dot me-1"></i>Track Shipment</a>` : ''}
+                <form method="post" action="/admin-dashboard/orders/${o.id}/shadowfax/" class="d-inline">
+                  <input type="hidden" name="csrfmiddlewaretoken" value="${CSRF_TOKEN}">
+                  <input type="hidden" name="action" value="sync">
+                  <input type="hidden" name="shipment_id" value="${s.id}">
+                  <button type="submit" class="btn btn-sm btn-outline-secondary bg-white"><i class="fa-solid fa-rotate me-1"></i>Sync Status</button>
+                </form>
+                ${(s.status !== 'CANCELLED' && s.status !== 'DELIVERED') ? `
+                  <form method="post" action="/admin-dashboard/orders/${o.id}/shadowfax/" class="d-inline" onsubmit="return confirm('Cancel Shadowfax shipment?');">
+                    <input type="hidden" name="csrfmiddlewaretoken" value="${CSRF_TOKEN}">
+                    <input type="hidden" name="action" value="cancel">
+                    <input type="hidden" name="shipment_id" value="${s.id}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger bg-white"><i class="fa-solid fa-xmark me-1"></i>Cancel Shipment</button>
+                  </form>
+                ` : ''}
+              </div>
+              <div class="sfx-auto-foot">
+                <i class="fa-solid fa-bolt text-warning"></i>
+                <span>Automated by Shadowfax &middot; Status updates automatically via webhook &amp; tracking sync.</span>
+              </div>
             </div>
           `).join('');
 
-          const sfxHtml = (sfxShipmentsHtml || sfxBookHtml)
-            ? `${sfxShipmentsHtml}${sfxBookHtml}`
-            : '<div class="text-muted small">No vendor items available for Shadowfax booking.</div>';
+          const bookSfxHtml = unbookedVendors.map(v => `
+            <div class="sfx-box">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                  <div class="fw-bold text-dark">${esc(v.name)}</div>
+                  <div class="small text-muted">Pickup PIN: <span class="font-monospace">${esc(v.pincode)}</span> &rarr; Delivery PIN: <span class="font-monospace">${esc(o.customer.pincode)}</span></div>
+                </div>
+                <form method="post" action="/admin-dashboard/orders/${o.id}/shadowfax/" class="d-inline">
+                  <input type="hidden" name="csrfmiddlewaretoken" value="${CSRF_TOKEN}">
+                  <input type="hidden" name="action" value="create">
+                  <input type="hidden" name="vendor_id" value="${v.id}">
+                  <button type="submit" class="btn btn-sm btn-dark">
+                    <i class="fa-solid fa-paper-plane me-1"></i>Book with Shadowfax
+                  </button>
+                </form>
+              </div>
+            </div>
+          `).join('');
 
-          const timelineHtml = o.timeline.length
-            ? o.timeline.map(h => `
-                <div class="border-start border-2 ps-3 pb-2 mb-2" style="border-color:#d8e3d6 !important;font-size:12px;">
-                  <div class="d-flex justify-content-between">
-                    <strong>${esc(h.old_status)} &rarr; ${esc(h.new_status)}</strong>
-                    <span class="text-muted small">${esc(h.created_at)}</span>
+          const failedSfxHtml = failedShipments.length ? `
+            <details class="mt-2 small text-muted">
+              <summary style="cursor:pointer;">Show ${failedShipments.length} failed booking attempt${failedShipments.length > 1 ? 's' : ''}</summary>
+              <div class="mt-2">
+                ${failedShipments.map(s => `
+                  <div class="d-flex justify-content-between align-items-center px-3 py-2 border rounded-2 bg-light mb-1">
+                    <span class="font-monospace">${esc(s.client_order_id)} · ${esc(s.vendor_name)}</span>
+                    <span class="pill rose">Booking Failed</span>
                   </div>
-                  <div class="text-muted small">${esc(h.notes)} (${esc(h.vendor_name)})</div>
-                </div>
-              `).join('')
-            : '<div class="text-muted small">No timeline history logged yet.</div>';
+                `).join('')}
+              </div>
+            </details>
+          ` : '';
 
-          const reqHtml = o.requests.length
-            ? o.requests.map(r => `
-                <div class="p-2 border rounded mb-2 bg-light" style="font-size:12px;">
-                  <strong>${esc(r.request_number)}</strong> &middot; <span class="pill amber">${esc(r.request_type)}</span> <span class="pill muted">${esc(r.status)}</span>
-                  <div class="text-muted small mt-1">${esc(r.reason)} (${esc(r.created_at)})</div>
+          const fullAddressText = `${o.customer.address}, ${o.customer.city}, ${o.customer.state} - ${o.customer.pincode}`;
+
+          // Timeline
+          const timelineHtml = o.timeline.length
+            ? `<div class="activity-list">` + o.timeline.map(h => `
+                <div class="activity-item">
+                  <span class="activity-dot"></span>
+                  <div>
+                    <span class="activity-time">${esc(h.created_at)}</span> &middot;
+                    <strong class="text-dark">${esc(h.new_status)}</strong>
+                    ${h.notes ? `<div class="text-muted small">${esc(h.notes)}</div>` : ''}
+                  </div>
                 </div>
-              `).join('')
-            : '';
+              `).join('') + `</div>`
+            : '<div class="text-muted small">No activity recorded yet.</div>';
+
+          // Cancel/return requests
+          const reqHtml = o.requests.length
+            ? `
+              <div class="dossier-card">
+                <h6 class="dossier-card-title"><i class="fa-solid fa-rotate-left text-danger"></i>Cancel / Return Requests</h6>
+                ${o.requests.map(r => `
+                  <div class="p-2 border rounded-2 mb-2 bg-light small">
+                    <strong>${esc(r.request_number)}</strong> &middot; <span class="pill amber">${esc(r.request_type)}</span> <span class="pill muted">${esc(r.status)}</span>
+                    <div class="text-muted mt-1">${esc(r.reason)} (${esc(r.created_at)})</div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : '';
+
+          // Fulfillment update only shown prominently if unbooked vendors remain; otherwise tucked behind Emergency override
+          const overrideFormInner = `
+            <form method="post" action="/admin-dashboard/orders/${o.id}/update-status/">
+              <input type="hidden" name="csrfmiddlewaretoken" value="${CSRF_TOKEN}">
+              <div class="mb-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Order Status</label>
+                <select class="form-select form-select-sm" name="status" required>
+                  <option value="PENDING" ${o.status === 'PENDING' ? 'selected' : ''}>PENDING</option>
+                  <option value="CONFIRMED" ${o.status === 'CONFIRMED' ? 'selected' : ''}>CONFIRMED</option>
+                  <option value="PROCESSING" ${o.status === 'PROCESSING' ? 'selected' : ''}>PROCESSING</option>
+                  <option value="SHIPPED" ${o.status === 'SHIPPED' ? 'selected' : ''}>SHIPPED</option>
+                  <option value="DELIVERED" ${o.status === 'DELIVERED' ? 'selected' : ''}>DELIVERED</option>
+                  <option value="CANCELLED" ${o.status === 'CANCELLED' ? 'selected' : ''}>CANCELLED</option>
+                  <option value="RETURNED" ${o.status === 'RETURNED' ? 'selected' : ''}>RETURNED</option>
+                </select>
+              </div>
+              ${unbookedVendors.length ? `
+                <div class="form-check mb-2">
+                  <input class="form-check-input" type="checkbox" name="book_shadowfax" value="1" id="adminAutoSfx${o.id}">
+                  <label class="form-check-label small fw-medium text-dark" for="adminAutoSfx${o.id}">
+                    Auto-book Shadowfax pickup when saving status
+                  </label>
+                </div>
+              ` : ''}
+              <div class="mb-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Notes (optional)</label>
+                <textarea class="form-control form-control-sm" name="notes" rows="2" placeholder="Optional dispatch or status note..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-sm btn-primary w-100">
+                <i class="fa-solid fa-check me-1"></i>Update Order Status
+              </button>
+            </form>
+          `;
+
+          const statusCardHtml = (unbookedVendors.length > 0)
+            ? `
+              <div class="dossier-card mb-0">
+                <h6 class="dossier-card-title"><i class="fa-solid fa-sliders"></i>Update Order Status</h6>
+                ${overrideFormInner}
+              </div>
+            `
+            : `
+              <div class="dossier-card mb-0">
+                <details>
+                  <summary class="small text-muted fw-semibold" style="cursor:pointer;">Emergency manual status override</summary>
+                  <div class="mt-3">${overrideFormInner}</div>
+                </details>
+              </div>
+            `;
 
           body.innerHTML = `
-            <div class="row g-3 mb-3">
-              <div class="col-md-6">
-                <div class="dossier-section h-100 mb-0">
-                  <div class="dossier-title"><i class="fa-solid fa-user text-success"></i>Customer &amp; Delivery Address</div>
-                  <div class="fw-bold text-dark">${esc(o.customer.name)}</div>
-                  <div class="small text-muted mb-2">${esc(o.customer.phone)} &middot; ${esc(o.customer.email)}</div>
-                  <div class="small text-dark">${esc(o.customer.address)}</div>
-                  <div class="small text-muted">${esc(o.customer.city)}, ${esc(o.customer.state)} - ${esc(o.customer.pincode)}</div>
-                </div>
-              </div>
-              <div class="col-md-6">
-                <div class="dossier-section h-100 mb-0">
-                  <div class="dossier-title"><i class="fa-solid fa-credit-card text-success"></i>Payment &amp; Earnings Summary</div>
-                  <div class="row g-2 small">
-                    <div class="col-6"><span class="text-muted d-block">Payment Ref</span><strong class="font-monospace">${esc(o.payment.reference)}</strong></div>
-                    <div class="col-6"><span class="text-muted d-block">Method / Status</span><strong>${esc(o.payment.method)} &middot; ${esc(o.payment.status)}</strong></div>
-                    <div class="col-6"><span class="text-muted d-block">Gateway Provider</span><strong>${esc(o.payment.provider)}</strong></div>
-                    <div class="col-6"><span class="text-muted d-block">Paid At</span><strong>${esc(o.payment.paid_at)}</strong></div>
-                    <div class="col-6"><span class="text-muted d-block">Platform Commission</span><strong class="text-dark">${esc(o.total_commission)}</strong></div>
-                    <div class="col-6"><span class="text-muted d-block">Vendor Net Total</span><strong class="text-success">${esc(o.total_vendor_net)}</strong></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="dossier-section">
-              <div class="dossier-title"><i class="fa-solid fa-box text-success"></i>Order Items Breakdown</div>
-              <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
-                  <thead>
-                    <tr>
-                      <th>Item</th>
-                      <th>Vendor</th>
-                      <th class="text-center">Qty</th>
-                      <th class="text-end">Unit Price</th>
-                      <th class="text-end">Commission</th>
-                      <th class="text-end">Vendor Net</th>
-                      <th class="text-end">Total</th>
-                      <th>Fulfillment</th>
-                    </tr>
-                  </thead>
-                  <tbody>${itemsRows}</tbody>
-                </table>
-              </div>
+            <!-- Visual Order Progress Tracker -->
+            <div class="dossier-card">
+              <h6 class="dossier-card-title"><i class="fa-solid fa-route"></i>Visual Order Progress Tracker</h6>
+              ${buildStepperHtml(o, primaryActiveShipment)}
             </div>
 
             <div class="row g-3">
-              <div class="col-lg-7">
-                <div class="dossier-section">
-                  <div class="dossier-title"><i class="fa-solid fa-motorcycle text-success"></i>Shadowfax Delivery &amp; Shipments</div>
-                  ${sfxHtml}
+              <!-- Left Column -->
+              <div class="col-lg-8">
+                <div class="dossier-card">
+                  <h6 class="dossier-card-title"><i class="fa-solid fa-box"></i>Item &amp; Vendor</h6>
+                  ${itemsHtml}
                 </div>
-                ${reqHtml ? `<div class="dossier-section"><div class="dossier-title"><i class="fa-solid fa-rotate-left text-danger"></i>Cancel / Return Requests</div>${reqHtml}</div>` : ''}
-                <div class="dossier-section mb-0">
-                  <div class="dossier-title"><i class="fa-solid fa-clock-rotate-left text-success"></i>Order Timeline</div>
-                  ${timelineHtml}
+
+                <div class="dossier-card">
+                  <h6 class="dossier-card-title"><i class="fa-solid fa-truck-fast"></i>Shipping &amp; Delivery (Shadowfax)</h6>
+                  ${activeSfxHtml}${bookSfxHtml}${failedSfxHtml}
+                  ${(!activeSfxHtml && !bookSfxHtml && !failedSfxHtml) ? '<div class="text-muted small">No shipments available for this order.</div>' : ''}
                 </div>
-              </div>
-              <div class="col-lg-5">
-                <div class="dossier-section mb-0">
-                  <div class="dossier-title"><i class="fa-solid fa-bolt text-danger"></i>Fulfillment Automation</div>
-                  ${unbookedVendors.length === 0 && o.shadowfax_shipments.some(s => s.status !== 'CANCELLED' && s.status !== 'FAILED') ? `
-                    <div class="p-3 rounded border bg-light small mb-2">
-                      <div class="fw-bold text-dark mb-1"><i class="fa-solid fa-circle-check text-success me-1"></i>Managed Automatically by Shadowfax</div>
-                      <div class="text-muted">Order status updates automatically via Shadowfax webhook &amp; live tracking sync. Use <strong>Sync</strong> on the left to refresh right now.</div>
-                    </div>
-                    <a class="small text-muted text-decoration-none d-inline-flex align-items-center gap-1" data-bs-toggle="collapse" href="#adminManualOverride${o.id}" role="button" aria-expanded="false">
-                      <i class="fa-solid fa-chevron-right" style="font-size:10px;"></i>Emergency manual override
-                    </a>
-                    <div class="collapse mt-2" id="adminManualOverride${o.id}">
-                  ` : `
+
+                <div class="dossier-card mb-0">
+                  <h6 class="dossier-card-title"><i class="fa-solid fa-location-dot"></i>Customer &amp; Delivery Address</h6>
+                  <div class="addr-row">
                     <div>
-                  `}
-                  <form method="post" action="/admin-dashboard/orders/${o.id}/update-status/">
-                    <input type="hidden" name="csrfmiddlewaretoken" value="${CSRF_TOKEN}">
-                    <div class="mb-2">
-                      <label class="form-label small fw-semibold text-muted mb-1">Order Status</label>
-                      <select class="form-select form-select-sm" name="status" required>
-                        <option value="PENDING" ${o.status === 'PENDING' ? 'selected' : ''}>PENDING</option>
-                        <option value="CONFIRMED" ${o.status === 'CONFIRMED' ? 'selected' : ''}>CONFIRMED</option>
-                        <option value="PROCESSING" ${o.status === 'PROCESSING' ? 'selected' : ''}>PROCESSING</option>
-                        <option value="SHIPPED" ${o.status === 'SHIPPED' ? 'selected' : ''}>SHIPPED</option>
-                        <option value="DELIVERED" ${o.status === 'DELIVERED' ? 'selected' : ''}>DELIVERED</option>
-                        <option value="CANCELLED" ${o.status === 'CANCELLED' ? 'selected' : ''}>CANCELLED</option>
-                        <option value="RETURNED" ${o.status === 'RETURNED' ? 'selected' : ''}>RETURNED</option>
-                      </select>
-                    </div>
-                    ${unbookedVendors.length ? `
-                      <div class="form-check mb-2">
-                        <input class="form-check-input" type="checkbox" name="book_shadowfax" value="1" id="adminAutoSfx${o.id}">
-                        <label class="form-check-label small fw-medium text-dark" for="adminAutoSfx${o.id}">
-                          Auto-book Shadowfax pickup when saving status
-                        </label>
+                      <div class="small text-dark mb-2">
+                        <i class="fa-regular fa-user text-muted me-2"></i><strong>${esc(o.customer.name)}</strong>
+                        &middot; ${esc(o.customer.phone)} &middot; ${esc(o.customer.email)}
                       </div>
-                    ` : ''}
-                    <div class="mb-2">
-                      <label class="form-label small fw-semibold text-muted mb-1">Notes (optional)</label>
-                      <textarea class="form-control form-control-sm" name="notes" rows="2" placeholder="Internal dispatch or status note..."></textarea>
+                      <div class="small text-muted d-flex align-items-start gap-2">
+                        <i class="fa-solid fa-map-pin mt-1"></i>
+                        <span>${esc(o.customer.address)}<br>${esc(o.customer.city)}, ${esc(o.customer.state)} - ${esc(o.customer.pincode)}</span>
+                      </div>
                     </div>
-                    <button type="submit" class="btn btn-sm btn-primary w-100 mt-1">
-                      <i class="fa-solid fa-check me-1"></i>Update Order Status &amp; Notify Customer
+                    <button type="button" class="btn btn-sm btn-outline-secondary bg-white" onclick='copyText(${JSON.stringify(fullAddressText)}, this)'>
+                      <i class="fa-regular fa-copy me-1"></i>Copy Address
                     </button>
-                  </form>
                   </div>
                 </div>
+              </div>
+
+              <!-- Right Column -->
+              <div class="col-lg-4">
+                <div class="dossier-card">
+                  <h6 class="dossier-card-title"><i class="fa-solid fa-indian-rupee-sign"></i>Financial Breakdown</h6>
+                  <div class="fin-row"><span>Item Subtotal</span><strong>${esc(o.items_subtotal || o.total_amount)}</strong></div>
+                  <div class="fin-row comm"><span>Platform Commission (${esc(o.commission_rate_label || '5%')})</span><strong>-${esc(o.total_commission)}</strong></div>
+                  <div class="fin-row net"><span>Vendor Net</span><strong>${esc(o.total_vendor_net)}</strong></div>
+                  <div class="fin-total">
+                    <div>
+                      <div class="fin-total-label">${o.payment.method === 'COD' ? 'Total Amount (COD)' : 'Total Amount'}</div>
+                      <div class="fin-total-sub">${esc(o.payment.method)} &middot; ${esc(o.payment.status)}</div>
+                    </div>
+                    <div class="fin-total-amount">${esc(o.total_amount)}</div>
+                  </div>
+                  ${o.payment.reference && o.payment.reference !== 'N/A' ? `
+                    <div class="mt-2 pt-2 border-top small text-muted d-flex justify-content-between">
+                      <span>Payment Ref</span>
+                      <strong class="font-monospace text-dark">${esc(o.payment.reference)}</strong>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <div class="dossier-card">
+                  <h6 class="dossier-card-title"><i class="fa-solid fa-clock-rotate-left"></i>Recent Activity Timeline</h6>
+                  ${timelineHtml}
+                </div>
+
+                ${reqHtml}
+                ${statusCardHtml}
               </div>
             </div>
           `;

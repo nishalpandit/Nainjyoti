@@ -2085,16 +2085,28 @@ def admin_order_detail_json(request, order_id):
     items_data = []
     total_commission = Decimal('0.00')
     total_vendor_net = Decimal('0.00')
+    items_subtotal = Decimal('0.00')
+    commission_rate_label = '5%'
     for it in order.items.all():
         comm_amt = Decimal(str(it.commission_amount or 0))
         vendor_net = Decimal(str(it.vendor_unit_price or 0)) * it.quantity
         total_commission += comm_amt
         total_vendor_net += vendor_net
+        items_subtotal += Decimal(str(it.total_price or 0))
+        if it.commission_rate is not None:
+            rate_val = float(it.commission_rate)
+            commission_rate_label = f"{int(rate_val)}%" if rate_val.is_integer() else f"{rate_val:.2f}%"
+        image_url = ''
+        if it.variant and getattr(it.variant, 'image_url', ''):
+            image_url = it.variant.image_url
+        elif it.product and getattr(it.product, 'image_url', ''):
+            image_url = it.product.image_url
         items_data.append({
             'id': it.id,
             'product_name': it.product_name,
             'product_sku': it.product_sku,
             'variant_title': it.variant_title or '',
+            'image_url': image_url,
             'vendor_name': it.vendor.business_name if it.vendor else 'Direct',
             'quantity': it.quantity,
             'unit_price': format_inr(it.price),
@@ -2180,6 +2192,8 @@ def admin_order_detail_json(request, order_id):
             'status': order.status,
             'status_display': order.get_status_display(),
             'total_amount': format_inr(order.total_amount),
+            'items_subtotal': format_inr(items_subtotal),
+            'commission_rate_label': commission_rate_label,
             'total_commission': format_inr(total_commission),
             'total_vendor_net': format_inr(total_vendor_net),
             'created_at': order.created_at.strftime('%d %b %Y, %I:%M %p') if order.created_at else '',
