@@ -1,119 +1,105 @@
-/* Nainjyoti Vendor - Dashboard Overview Styles */
-.stat-card {
-  padding: 23px 22px;
-  min-height: 138px;
-  height: 100%;
-}
-
-.stat-label {
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
-  font-size: 10px;
-  color: #77847a;
-  font-weight: 600;
-}
-
-.stat-value {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 30px;
-  font-weight: 500;
-  margin: 8px 0 3px;
-  letter-spacing: -0.7px;
-  color: #203429;
-}
-
-.stat-foot {
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.icon-tile {
-  width: 38px;
-  height: 38px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  background: #eaf0e4;
-  color: #557a5c;
-}
-
-.mini-chart {
-  height: 190px;
+/* Assam Crafts Seller Studio - Dashboard Overview Styles */
+body.vendor-panel .mini-chart {
+  height: 210px;
   position: relative;
   display: flex;
-  align-items: end;
-  gap: 15px;
-  padding: 10px 12px 27px;
-  border-bottom: 1px solid #e6e9e1;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 16px 12px 30px;
+  border-bottom: 1px solid var(--v-line);
+  background: repeating-linear-gradient(
+    to top,
+    transparent,
+    transparent 44px,
+    #f1f5f9 44px,
+    #f1f5f9 45px
+  );
 }
 
-.bar-group {
+body.vendor-panel .bar-group {
   flex: 1;
   height: 100%;
   display: flex;
-  align-items: end;
+  align-items: flex-end;
+  justify-content: center;
   gap: 4px;
   position: relative;
 }
 
-.bar {
+body.vendor-panel .bar {
   flex: 1;
-  border-radius: 5px 5px 0 0;
-  background: #dce6d6;
-  min-width: 5px;
+  max-width: 24px;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--v-brand);
+  min-width: 6px;
+  transition: opacity 0.15s ease, transform 0.15s ease;
 }
 
-.bar.alt {
-  background: #6e9470;
+body.vendor-panel .bar.alt {
+  background: #e9d2d6;
 }
 
-.bar-label {
+body.vendor-panel .bar-group:hover .bar {
+  opacity: 0.88;
+}
+
+body.vendor-panel .bar-label {
   position: absolute;
   bottom: -24px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 10px;
-  color: #8792a2;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--v-muted);
+  white-space: nowrap;
 }
 
-.legend {
-  font-size: 11px;
-  color: var(--muted);
+body.vendor-panel .legend {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--v-muted);
   display: flex;
+  flex-wrap: wrap;
   gap: 14px;
 }
 
-.dot {
-  width: 8px;
-  height: 8px;
+body.vendor-panel .dot {
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   display: inline-block;
-  margin-right: 5px;
-  background: #6e9470;
+  margin-right: 6px;
+  background: var(--v-brand);
 }
 
-.dot.alt {
-  background: #dce6d6;
+body.vendor-panel .dot.alt {
+  background: #e9d2d6;
 }
 
-.trend {
-  color: #387858;
-  font-weight: 650;
+body.vendor-panel .trend {
+  color: var(--v-success);
+  font-weight: 600;
 }
 
-.progress {
-  height: 7px;
-  background: #ebeee8;
+body.vendor-panel .progress {
+  height: 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
 }
 
-.progress-bar {
-  background: #4f7659;
+body.vendor-panel .progress-bar {
+  border-radius: 999px;
+  background: var(--v-brand);
 }
 
-.alert-note {
-  padding: 12px 14px;
-  background: #f0f3e8;
-  color: #53674c;
-  border-radius: 7px;
-  font-size: 12px;
+body.vendor-panel .snapshot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  font-size: 13.5px;
+}
+
+body.vendor-panel .snapshot-row + .snapshot-row {
+  border-top: 1px solid #f1f5f9;
 }

@@ -1,12 +1,17 @@
-/* Nainjyoti Vendor - Product Form Styles */
-.form-card {
-  border-radius: 10px;
+/* Assam Crafts Seller Studio - Product Form Styles */
+body.vendor-panel .upload-dropzone {
+  background: #f8fafc;
+  border: 2px dashed #cbd5e1;
+  border-radius: 12px;
+  padding: 28px 20px;
+  text-align: center;
+  position: relative;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
-.alert-note {
-  padding: 12px 14px;
-  background: #f0f3e8;
-  color: #53674c;
-  border-radius: 7px;
-  font-size: 12px;
+body.vendor-panel .upload-dropzone:hover,
+body.vendor-panel .upload-dropzone.is-dragover {
+  border-color: var(--v-brand);
+  background: var(--v-brand-soft);
 }

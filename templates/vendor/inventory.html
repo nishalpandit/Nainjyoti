@@ -10,48 +10,74 @@
 {% endblock %}
 
 {% block vendor_content %}
+    <div class="vendor-page-header">
+        <div>
+            <h1>Inventory Management</h1>
+            <p>Monitor live stock levels, adjust variant quantities, and review your full audit trail.</p>
+        </div>
+    </div>
 
     <!-- Stat Cards -->
     <div class="row g-3 mb-4">
         <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm p-3">
-                <div class="stat-label">Total Catalog SKUs</div>
-                <div class="stat-value fs-4">{{ total_skus }}</div>
-                <div class="stat-foot text-secondary">Active store items</div>
+            <div class="card stat-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="stat-label">Total Catalog SKUs</div>
+                        <div class="stat-value">{{ total_skus }}</div>
+                        <div class="stat-foot">Active store items</div>
+                    </div>
+                    <div class="icon-tile info"><i class="fa-solid fa-barcode"></i></div>
+                </div>
             </div>
         </div>
         <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm p-3">
-                <div class="stat-label">Inventory Valuation</div>
-                <div class="stat-value fs-4 text-primary">₹{{ total_valuation|floatformat:2 }}</div>
-                <div class="stat-foot text-secondary">Current warehouse value</div>
+            <div class="card stat-card stat-card-accent">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="stat-label">Inventory Valuation</div>
+                        <div class="stat-value text-primary">₹{{ total_valuation|floatformat:2 }}</div>
+                        <div class="stat-foot">Current stock value</div>
+                    </div>
+                    <div class="icon-tile brand"><i class="fa-solid fa-warehouse"></i></div>
+                </div>
             </div>
         </div>
         <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm p-3">
-                <div class="stat-label">Low Stock Alerts</div>
-                <div class="stat-value fs-4 text-warning">{{ low_stock_count }}</div>
-                <div class="stat-foot text-secondary">Items &le; 10 units</div>
+            <div class="card stat-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="stat-label">Low Stock Alerts</div>
+                        <div class="stat-value text-warning-emphasis">{{ low_stock_count }}</div>
+                        <div class="stat-foot">Items &le; 10 units</div>
+                    </div>
+                    <div class="icon-tile warning"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                </div>
             </div>
         </div>
         <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm p-3">
-                <div class="stat-label">Out of Stock</div>
-                <div class="stat-value fs-4 text-danger">{{ out_of_stock_count }}</div>
-                <div class="stat-foot text-secondary">Requires immediate restock</div>
+            <div class="card stat-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="stat-label">Out of Stock</div>
+                        <div class="stat-value text-danger">{{ out_of_stock_count }}</div>
+                        <div class="stat-foot">Needs restock</div>
+                    </div>
+                    <div class="icon-tile" style="background:#fef2f2;color:#b91c1c;"><i class="fa-solid fa-circle-xmark"></i></div>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- Inventory Stock Table -->
-    <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-            <h5 class="card-title mb-0">Current Stock Levels</h5>
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="card-title mb-0"><i class="fa-solid fa-boxes-stacked me-2 text-primary"></i>Current Stock Levels</h5>
             <span class="text-secondary small">{{ total_skus }} items tracked</span>
         </div>
         <div class="table-responsive">
             <table class="table align-middle mb-0 table-hover">
-                <thead class="table-light">
+                <thead>
                     <tr>
                         <th>SKU</th>
                         <th>Product</th>
@@ -70,33 +96,33 @@
                             <td>
                                 <div class="fw-semibold text-dark">{{ p.name }}</div>
                                 {% if p.has_variants %}
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle mt-1" style="font-size:10px;">
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle mt-1" style="font-size:10.5px;">
                                         <i class="fa-solid fa-layer-group me-1"></i>{{ p.active_variant_count }} variants
                                     </span>
                                 {% endif %}
                             </td>
-                            <td class="text-secondary small">{{ p.category.name|default:"General" }}</td>
+                            <td class="text-secondary">{{ p.category.name|default:"General" }}</td>
                             <td>
                                 <div class="d-flex align-items-center gap-2">
-                                    <span class="fw-bold fs-6">{{ p.stock_quantity }}</span>
-                                    <div class="progress flex-grow-1" style="height:6px;max-width:80px;">
+                                    <span class="fw-bold text-dark">{{ p.stock_quantity }}</span>
+                                    <div class="progress flex-grow-1" style="height:6px;max-width:80px;background:#f1f5f9;">
                                         {% if p.stock_quantity == 0 %}
                                             <div class="progress-bar bg-danger" style="width:100%"></div>
                                         {% elif p.stock_quantity <= 10 %}
-                                            <div class="progress-bar bg-warning" style="width:30%"></div>
+                                            <div class="progress-bar bg-warning" style="width:35%"></div>
                                         {% else %}
                                             <div class="progress-bar bg-success" style="width:100%"></div>
                                         {% endif %}
                                     </div>
                                 </div>
                                 {% if p.has_variants %}
-                                    <small class="text-secondary d-block" style="font-size:10px;">combined across variants</small>
+                                    <small class="text-secondary d-block" style="font-size:11px;">combined across variants</small>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td class="text-dark">
                                 {% if p.has_variants %}
                                     ₹{{ p.customer_effective_price|floatformat:2 }}
-                                    <small class="text-secondary d-block" style="font-size:10px;">min price</small>
+                                    <small class="text-secondary d-block" style="font-size:11px;">min price</small>
                                 {% else %}
                                     ₹{{ p.price|floatformat:2 }}
                                 {% endif %}
@@ -116,24 +142,23 @@
                                     <i class="fa-solid fa-sliders me-1"></i>Adjust
                                 </button>
 
-                                <!-- Adjust Stock Modal -->
                                 <div class="modal fade" id="adjustModal{{ p.id }}" tabindex="-1" aria-hidden="true">
                                     <div class="modal-dialog modal-dialog-centered">
                                         <div class="modal-content text-start">
                                             <form action="{% url 'vendor_stock_adjust' p.id %}" method="post">
                                                 {% csrf_token %}
                                                 <div class="modal-header">
-                                                    <h5 class="modal-title">Adjust Stock: {{ p.name }}</h5>
+                                                    <h5 class="modal-title"><i class="fa-solid fa-sliders me-2 text-primary"></i>Adjust Stock: {{ p.name }}</h5>
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                                 </div>
                                                 <div class="modal-body">
                                                     <div class="alert alert-light border small mb-3">
-                                                        Total Product Stock: <strong>{{ p.stock_quantity }} units</strong> (SKU: {{ p.sku }})
+                                                        Total Product Stock: <strong>{{ p.stock_quantity }} units</strong> (SKU: <span class="font-monospace">{{ p.sku }}</span>)
                                                     </div>
 
                                                     {% if p.has_variants %}
                                                         <div class="mb-3">
-                                                            <label class="form-label fw-semibold">Target Product Variant <span class="text-danger">*</span></label>
+                                                            <label class="form-label">Target Product Variant <span class="text-danger">*</span></label>
                                                             <select class="form-select" name="variant_id" required>
                                                                 {% for var in p.variants.all %}
                                                                     <option value="{{ var.id }}">
@@ -141,14 +166,14 @@
                                                                     </option>
                                                                 {% endfor %}
                                                             </select>
-                                                            <div class="form-text text-primary" style="font-size:11px;">
-                                                                <i class="fa-solid fa-circle-info me-1"></i>This product uses variants; stock is updated at the individual variant level.
+                                                            <div class="form-text text-primary">
+                                                                <i class="fa-solid fa-circle-info me-1"></i>Stock is updated at the individual variant level.
                                                             </div>
                                                         </div>
                                                     {% endif %}
 
                                                     <div class="mb-3">
-                                                        <label class="form-label fw-semibold">Adjustment Type</label>
+                                                        <label class="form-label">Adjustment Type</label>
                                                         <select class="form-select" name="movement_type" required>
                                                             <option value="RESTOCK">Restock / Add New Inventory (+)</option>
                                                             <option value="CORRECTION">Inventory Count Correction (+/-)</option>
@@ -156,11 +181,11 @@
                                                         </select>
                                                     </div>
                                                     <div class="mb-3">
-                                                        <label class="form-label fw-semibold">Quantity</label>
+                                                        <label class="form-label">Quantity</label>
                                                         <input class="form-control" type="number" name="quantity" min="1" step="1" required placeholder="e.g. 25">
                                                     </div>
-                                                    <div class="mb-3">
-                                                        <label class="form-label fw-semibold">Audit Reason</label>
+                                                    <div class="mb-0">
+                                                        <label class="form-label">Audit Reason</label>
                                                         <input class="form-control" name="reason" placeholder="e.g. Received new shipment from workshop">
                                                     </div>
                                                 </div>
@@ -182,13 +207,13 @@
     </div>
 
     <!-- Audit Stock Log History -->
-    <div class="card shadow-sm">
-        <div class="card-header bg-white py-3 border-bottom">
-            <h5 class="card-title mb-0">Recent Stock Movement Logs (Audit Trail)</h5>
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title mb-0"><i class="fa-solid fa-clock-rotate-left me-2 text-primary"></i>Recent Stock Movement Logs</h5>
         </div>
         <div class="table-responsive">
-            <table class="table align-middle mb-0 table-hover small">
-                <thead class="table-light">
+            <table class="table align-middle mb-0 table-hover">
+                <thead>
                     <tr>
                         <th>Date &amp; Time</th>
                         <th>Product &amp; SKU</th>
@@ -201,19 +226,19 @@
                 <tbody>
                     {% for log in recent_logs %}
                         <tr>
-                            <td class="text-secondary">{{ log.created_at|date:"d M Y, h:i A" }}</td>
+                            <td class="text-secondary small">{{ log.created_at|date:"d M Y, h:i A" }}</td>
                             <td>
                                 <strong class="text-dark">{{ log.product.name }}</strong>
                                 {% if log.variant %}
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1" style="font-size:10px;">{{ log.variant.title }}</span>
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1" style="font-size:10.5px;">{{ log.variant.title }}</span>
                                 {% endif %}
-                                <div class="text-secondary font-monospace">{% if log.variant %}{{ log.variant.sku }}{% else %}{{ log.product.sku }}{% endif %}</div>
+                                <div class="text-secondary font-monospace small">{% if log.variant %}{{ log.variant.sku }}{% else %}{{ log.product.sku }}{% endif %}</div>
                             </td>
                             <td>
                                 {% if log.movement_type == 'RESTOCK' %}
                                     <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill">Restock</span>
                                 {% elif log.movement_type == 'SALE' %}
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 rounded-pill">Order Sale</span>
+                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 rounded-pill">Order Sale</span>
                                 {% elif log.movement_type == 'DAMAGE' %}
                                     <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 rounded-pill">Damaged</span>
                                 {% else %}
@@ -228,11 +253,12 @@
                                 {% endif %}
                             </td>
                             <td class="font-monospace text-secondary">{{ log.previous_stock }} &rarr; <strong class="text-dark">{{ log.new_stock }}</strong></td>
-                            <td class="text-secondary">{{ log.reason }} {% if log.reference_id %}(Ref: {{ log.reference_id }}){% endif %}</td>
+                            <td class="text-secondary small">{{ log.reason }} {% if log.reference_id %}(Ref: {{ log.reference_id }}){% endif %}</td>
                         </tr>
                     {% empty %}
                         <tr>
-                            <td colspan="6" class="text-center py-4 text-secondary">
+                            <td colspan="6" class="text-center py-5 text-secondary">
+                                <i class="fa-solid fa-clipboard-list d-block fs-2 mb-2 opacity-50"></i>
                                 No stock movements logged yet.
                             </td>
                         </tr>

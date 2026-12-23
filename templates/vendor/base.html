@@ -1,50 +1,100 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% block body_class %}vendor-panel{% endblock %}
+
 {% block extra_css %}
     <link href="{% static 'vendor/css/vendor-base.css' %}" rel="stylesheet">
     {% block page_css %}{% endblock %}
 {% endblock %}
 
 {% block layout %}
-    <aside class="sidebar">
-        <a class="brand text-white text-decoration-none" href="{% url 'vendor_dashboard' %}">
-            <img src="{% static 'img/logo.png' %}" alt="Assam Crafts" class="brand-logo" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; margin-right: 8px;">
-            <span class="brand-name">Assam Crafts</span>
+    <!-- Mobile Sidebar Backdrop -->
+    <div class="vendor-sidebar-backdrop" id="vendorSidebarBackdrop"></div>
+
+    <aside class="sidebar" id="vendorSidebar" aria-label="Vendor navigation">
+        <a class="brand text-decoration-none" href="{% url 'vendor_dashboard' %}">
+            <div class="brand-logo-wrap">
+                <img src="{% static 'img/logo.png' %}" alt="Assam Crafts" class="brand-logo">
+            </div>
+            <div class="brand-text">
+                <span class="brand-name">Assam Crafts</span>
+                <span class="brand-tag">Seller Studio</span>
+            </div>
         </a>
-        <div class="nav-label">Workspace</div>
-        <a class="{% block nav_dashboard %}{% endblock %}" href="{% url 'vendor_dashboard' %}"><i class="fa-solid fa-chart-pie"></i><span>Dashboard</span></a>
-        <a class="{% block nav_categories %}{% endblock %}" href="{% url 'vendor_categories' %}"><i class="fa-solid fa-tags"></i><span>Categories</span></a>
-        <a class="{% block nav_products %}{% endblock %}" href="{% url 'vendor_products' %}"><i class="fa-solid fa-box"></i><span>Products</span></a>
-        <a class="{% block nav_orders %}{% endblock %}" href="{% url 'vendor_orders' %}"><i class="fa-solid fa-bag-shopping"></i><span>Orders</span></a>
-        <a class="{% block nav_inventory %}{% endblock %}" href="{% url 'vendor_inventory' %}"><i class="fa-solid fa-warehouse"></i><span>Inventory</span></a>
-        <a class="{% block nav_earnings %}{% endblock %}" href="{% url 'vendor_earnings' %}"><i class="fa-solid fa-wallet"></i><span>Earnings</span></a>
-        <a class="{% block nav_withdrawals %}{% endblock %}" href="{% url 'vendor_withdrawals' %}"><i class="fa-solid fa-arrow-right-arrow-left"></i><span>Withdrawals</span></a>
-        <div class="nav-label mt-3">Account</div>
-        <a class="{% block nav_settings %}{% endblock %}" href="{% url 'vendor_settings' %}"><i class="fa-solid fa-gear"></i><span>Settings</span></a>
+
+        <nav class="sidebar-nav">
+            <div class="nav-label">Workspace</div>
+            <a class="{% block nav_dashboard %}{% endblock %}" href="{% url 'vendor_dashboard' %}">
+                <i class="fa-solid fa-chart-pie"></i><span>Dashboard</span>
+            </a>
+            <a class="{% block nav_categories %}{% endblock %}" href="{% url 'vendor_categories' %}">
+                <i class="fa-solid fa-layer-group"></i><span>Categories</span>
+            </a>
+            <a class="{% block nav_products %}{% endblock %}" href="{% url 'vendor_products' %}">
+                <i class="fa-solid fa-box-open"></i><span>Products</span>
+            </a>
+            <a class="{% block nav_orders %}{% endblock %}" href="{% url 'vendor_orders' %}">
+                <i class="fa-solid fa-bag-shopping"></i><span>Orders</span>
+            </a>
+            <a class="{% block nav_inventory %}{% endblock %}" href="{% url 'vendor_inventory' %}">
+                <i class="fa-solid fa-warehouse"></i><span>Inventory</span>
+            </a>
+
+            <div class="nav-label">Finance</div>
+            <a class="{% block nav_earnings %}{% endblock %}" href="{% url 'vendor_earnings' %}">
+                <i class="fa-solid fa-wallet"></i><span>Earnings</span>
+            </a>
+            <a class="{% block nav_withdrawals %}{% endblock %}" href="{% url 'vendor_withdrawals' %}">
+                <i class="fa-solid fa-building-columns"></i><span>Withdrawals</span>
+            </a>
+
+            <div class="nav-label">Store</div>
+            <a class="{% block nav_settings %}{% endblock %}" href="{% url 'vendor_settings' %}">
+                <i class="fa-solid fa-sliders"></i><span>Settings</span>
+            </a>
+        </nav>
+
         <div class="side-bottom">
-            <a href="{% url 'vendor_settings' %}"><i class="fa-regular fa-circle-question"></i><span>Store profile</span></a>
-            <a href="{% url 'logout' %}" style="color:#ef4444;margin-top:4px;"><i class="fa-solid fa-arrow-right-from-bracket"></i><span>Sign out</span></a>
+            <a href="{% url 'vendor_settings' %}" class="vendor-mini-card text-decoration-none">
+                <div class="avatar avatar-sm">{{ vendor.initials|default:"SC" }}</div>
+                <div class="vendor-mini-info">
+                    <span class="vendor-mini-name">{{ vendor.owner_name|default:vendor.business_name|default:"Seller" }}</span>
+                    <span class="vendor-mini-store">{{ vendor.business_name|default:"Seller Console" }}</span>
+                </div>
+                <i class="fa-solid fa-chevron-right vendor-mini-arrow"></i>
+            </a>
+            <a href="{% url 'logout' %}" class="sidebar-logout">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i><span>Sign out</span>
+            </a>
         </div>
     </aside>
 
     <div class="workspace">
         <header class="topbar">
-            <div class="crumb">
-                <span class="d-none d-sm-inline">{{ vendor.business_name|default:"Seller Console" }} / </span>
-                <strong class="text-dark">{% block breadcrumb %}Dashboard{% endblock %}</strong>
-            </div>
-            <div class="profile-mini d-flex align-items-center">
-                {% block topbar_actions %}{% endblock %}
-                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill me-2 d-none d-md-inline-block" style="font-size:11px;">
-                    <i class="fa-solid fa-circle-check me-1"></i>Verified Store
-                </span>
-                <div class="avatar" style="background:#4f46e5;color:#fff;font-weight:700;">{{ vendor.initials|default:"TB" }}</div>
-                <div class="d-none d-md-block text-start">
-                    <strong style="font-size:12px">{{ vendor.owner_name|default:vendor.business_name }}</strong>
-                    <div class="text-secondary" style="font-size:10px">{{ vendor.business_name }}</div>
+            <div class="topbar-left">
+                <button type="button" class="sidebar-toggle d-lg-none" id="vendorSidebarToggle" aria-label="Toggle navigation menu">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <div class="crumb">
+                    <span class="crumb-root d-none d-sm-inline">{{ vendor.business_name|default:"Seller Console" }}</span>
+                    <i class="fa-solid fa-chevron-right crumb-sep d-none d-sm-inline"></i>
+                    <strong class="crumb-current">{% block breadcrumb %}Dashboard{% endblock %}</strong>
                 </div>
-                <a href="{% url 'logout' %}" class="btn btn-sm btn-outline-danger ms-2 d-none d-sm-inline-flex align-items-center" title="Sign out">
+            </div>
+
+            <div class="profile-mini">
+                {% block topbar_actions %}{% endblock %}
+                <span class="status-pill-verified d-none d-md-inline-flex">
+                    <span class="status-dot"></span>Verified Store
+                </span>
+                <div class="topbar-divider d-none d-md-block"></div>
+                <div class="avatar">{{ vendor.initials|default:"SC" }}</div>
+                <div class="profile-meta d-none d-md-flex">
+                    <strong>{{ vendor.owner_name|default:vendor.business_name|default:"Seller" }}</strong>
+                    <span>{{ vendor.business_name|default:"Assam Crafts Seller" }}</span>
+                </div>
+                <a href="{% url 'logout' %}" class="topbar-logout d-none d-sm-inline-flex" title="Sign out" aria-label="Sign out">
                     <i class="fa-solid fa-arrow-right-from-bracket"></i>
                 </a>
             </div>
@@ -54,8 +104,9 @@
             {% if messages %}
                 <div class="messages-container mb-3">
                     {% for message in messages %}
-                        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show shadow-sm" role="alert" style="border-radius:10px;">
-                            <i class="fa-solid fa-circle-info me-2"></i>{{ message }}
+                        <div class="alert alert-{{ message.tags|default:'info' }} vendor-alert alert-dismissible fade show" role="alert">
+                            <i class="fa-solid {% if message.tags == 'success' %}fa-circle-check{% elif message.tags == 'error' or message.tags == 'danger' %}fa-circle-exclamation{% elif message.tags == 'warning' %}fa-triangle-exclamation{% else %}fa-circle-info{% endif %} me-2"></i>
+                            <span>{{ message }}</span>
                             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                         </div>
                     {% endfor %}
@@ -63,13 +114,14 @@
             {% endif %}
 
             {% block vendor_content %}{% endblock %}
-            <footer class="text-center text-secondary mt-4 pb-3" style="font-size: 13px; font-weight: 500; color: #4b5563; display: flex; align-items: center; justify-content: center; gap: 6px;">
-  <span>Designed &amp; Developed by</span>
-  <a href="https://www.brightcodess.com/" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; text-decoration: none;">
-    <img src="{% static 'img/brightcode.png' %}" alt="Brightcode" class="brightcode-logo" style="height: 20px; vertical-align: middle; display: inline-block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
-    <span style="display: none; color: red; font-weight: 700; font-family: sans-serif; font-size: 14px;">Brightcode</span>
-  </a>
-</footer>
+
+            <footer class="vendor-footer">
+                <span>Designed &amp; Developed by</span>
+                <a href="https://www.brightcodess.com/" target="_blank" rel="noopener noreferrer" class="vendor-footer-link">
+                    <img src="{% static 'img/brightcode.png' %}" alt="Brightcode" class="brightcode-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
+                    <span class="vendor-footer-fallback">Brightcode</span>
+                </a>
+            </footer>
         </main>
     </div>
 {% endblock %}

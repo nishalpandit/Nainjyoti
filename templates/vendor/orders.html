@@ -10,56 +10,54 @@
 {% endblock %}
 
 {% block vendor_content %}
+    <div class="vendor-page-header">
+        <div>
+            <h1>Orders &amp; Fulfillment</h1>
+            <p>Track incoming customer orders, update fulfillment stages, and manage courier shipments.</p>
+        </div>
+    </div>
 
-    <!-- Status Tabs -->
-    <div class="d-flex flex-wrap gap-2 mb-3">
-        <a href="?status=ALL{% if search_query %}&q={{ search_query }}{% endif %}"
-           class="btn btn-sm {% if current_status == 'ALL' or not current_status %}btn-dark{% else %}btn-light border{% endif %}">
-            All Orders ({{ counts.ALL }})
+    <!-- Clean Status Filter Pills -->
+    <div class="vendor-filter-tabs">
+        <a href="?status=ALL{% if search_query %}&q={{ search_query }}{% endif %}" class="vendor-filter-pill {% if current_status == 'ALL' or not current_status %}active{% endif %}">
+            All Orders <span class="pill-count">{{ counts.ALL }}</span>
         </a>
-        <a href="?status=PENDING{% if search_query %}&q={{ search_query }}{% endif %}"
-           class="btn btn-sm {% if current_status == 'PENDING' %}btn-secondary text-white{% else %}btn-light border{% endif %}">
-            Pending ({{ counts.PENDING }})
+        <a href="?status=PENDING{% if search_query %}&q={{ search_query }}{% endif %}" class="vendor-filter-pill {% if current_status == 'PENDING' %}active{% endif %}">
+            Pending <span class="pill-count">{{ counts.PENDING }}</span>
         </a>
-        <a href="?status=CONFIRMED{% if search_query %}&q={{ search_query }}{% endif %}"
-           class="btn btn-sm {% if current_status == 'CONFIRMED' %}btn-info text-white{% else %}btn-light border{% endif %}">
-            Confirmed ({{ counts.CONFIRMED }})
+        <a href="?status=CONFIRMED{% if search_query %}&q={{ search_query }}{% endif %}" class="vendor-filter-pill {% if current_status == 'CONFIRMED' %}active{% endif %}">
+            Confirmed <span class="pill-count">{{ counts.CONFIRMED }}</span>
         </a>
-        <a href="?status=PROCESSING{% if search_query %}&q={{ search_query }}{% endif %}"
-           class="btn btn-sm {% if current_status == 'PROCESSING' %}btn-warning text-dark{% else %}btn-light border{% endif %}">
-            Processing ({{ counts.PROCESSING }})
+        <a href="?status=PROCESSING{% if search_query %}&q={{ search_query }}{% endif %}" class="vendor-filter-pill {% if current_status == 'PROCESSING' %}active{% endif %}">
+            Processing <span class="pill-count">{{ counts.PROCESSING }}</span>
         </a>
-        <a href="?status=SHIPPED{% if search_query %}&q={{ search_query }}{% endif %}"
-           class="btn btn-sm {% if current_status == 'SHIPPED' %}btn-primary{% else %}btn-light border{% endif %}">
-            Shipped ({{ counts.SHIPPED }})
+        <a href="?status=SHIPPED{% if search_query %}&q={{ search_query }}{% endif %}" class="vendor-filter-pill {% if current_status == 'SHIPPED' %}active{% endif %}">
+            Shipped <span class="pill-count">{{ counts.SHIPPED }}</span>
         </a>
-        <a href="?status=DELIVERED{% if search_query %}&q={{ search_query }}{% endif %}"
-           class="btn btn-sm {% if current_status == 'DELIVERED' %}btn-success{% else %}btn-light border{% endif %}">
-            Delivered ({{ counts.DELIVERED }})
+        <a href="?status=DELIVERED{% if search_query %}&q={{ search_query }}{% endif %}" class="vendor-filter-pill {% if current_status == 'DELIVERED' %}active{% endif %}">
+            Delivered <span class="pill-count">{{ counts.DELIVERED }}</span>
         </a>
-        <a href="?status=CANCELLED{% if search_query %}&q={{ search_query }}{% endif %}"
-           class="btn btn-sm {% if current_status == 'CANCELLED' %}btn-danger text-white{% else %}btn-light border{% endif %}">
-            Cancelled ({{ counts.CANCELLED }})
+        <a href="?status=CANCELLED{% if search_query %}&q={{ search_query }}{% endif %}" class="vendor-filter-pill {% if current_status == 'CANCELLED' %}active{% endif %}">
+            Cancelled <span class="pill-count">{{ counts.CANCELLED }}</span>
         </a>
-        <a href="?status=CANCEL_REQUESTED{% if search_query %}&q={{ search_query }}{% endif %}"
-           class="btn btn-sm {% if current_status == 'CANCEL_REQUESTED' %}btn-warning text-dark{% else %}btn-light border{% endif %}">
-            Cancel Requested ({{ counts.CANCEL_REQUESTED }})
+        <a href="?status=CANCEL_REQUESTED{% if search_query %}&q={{ search_query }}{% endif %}" class="vendor-filter-pill {% if current_status == 'CANCEL_REQUESTED' %}active{% endif %}">
+            Cancel Requests <span class="pill-count">{{ counts.CANCEL_REQUESTED }}</span>
         </a>
     </div>
 
-    <div class="card shadow-sm">
-        <div class="card-head p-3 border-bottom d-flex justify-content-between align-items-center">
-            <form method="get" class="d-flex gap-2" style="max-width: 400px; width:100%;">
+    <div class="card">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <form method="get" class="d-flex gap-2 flex-grow-1" style="max-width:440px;">
                 <input type="hidden" name="status" value="{{ current_status }}">
-                <div class="input-group">
-                    <span class="input-group-text bg-white border-end-0"><i class="fa-solid fa-magnifying-glass text-secondary"></i></span>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white border-end-0"><i class="fa-solid fa-magnifying-glass"></i></span>
                     <input class="form-control border-start-0" type="search" name="q" value="{{ search_query }}" placeholder="Search customer, order #, city...">
                 </div>
-                <button type="submit" class="btn btn-outline-primary">Search</button>
+                <button type="submit" class="btn btn-sm btn-dark">Search</button>
             </form>
             <span class="text-secondary small">
                 {% if page_obj %}
-                    Showing <strong>{{ page_obj.start_index }}-{{ page_obj.end_index }}</strong> of <strong>{{ page_obj.paginator.count }}</strong> orders
+                    Showing <strong class="text-dark">{{ page_obj.start_index }}–{{ page_obj.end_index }}</strong> of <strong class="text-dark">{{ page_obj.paginator.count }}</strong> orders
                 {% else %}
                     Showing {{ orders_data|length }} orders
                 {% endif %}
@@ -68,12 +66,12 @@
 
         <div class="table-responsive">
             <table class="table align-middle mb-0 table-hover">
-                <thead class="table-light">
+                <thead>
                     <tr>
                         <th>Order #</th>
                         <th>Date</th>
                         <th>Customer</th>
-                        <th>Items &amp; Details</th>
+                        <th>Items</th>
                         <th>Subtotal</th>
                         <th>Payment</th>
                         <th>Status</th>
@@ -84,7 +82,7 @@
                     {% for row in orders_data %}
                         <tr>
                             <td>
-                                <a href="{% url 'vendor_order_detail' row.order.id %}" class="fw-bold text-decoration-none font-monospace">
+                                <a href="{% url 'vendor_order_detail' row.order.id %}" class="fw-bold font-monospace text-decoration-none">
                                     {{ row.order.order_number }}
                                 </a>
                             </td>
@@ -95,7 +93,7 @@
                             </td>
                             <td>
                                 <div class="small fw-semibold text-dark">{{ row.item_count }} item{{ row.item_count|pluralize }}</div>
-                                <div class="text-secondary small text-truncate" style="max-width:240px;">
+                                <div class="text-secondary small text-truncate" style="max-width:220px;">
                                     {% for it in row.items %}
                                         {{ it.product_name }} (x{{ it.quantity }}){% if not forloop.last %}, {% endif %}
                                     {% endfor %}
@@ -103,22 +101,24 @@
                             </td>
                             <td class="fw-bold text-dark">₹{{ row.subtotal|floatformat:2 }}</td>
                             <td>
-                                <span class="badge bg-light text-dark border">{{ row.order.payment_method }}</span>
-                                {% if row.order.payment_status == 'PAID' %}
-                                    <span class="badge bg-success-subtle text-success border border-success-subtle">PAID</span>
-                                {% else %}
-                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">PENDING</span>
-                                {% endif %}
+                                <div class="d-flex flex-wrap gap-1">
+                                    <span class="badge bg-light text-dark border">{{ row.order.payment_method }}</span>
+                                    {% if row.order.payment_status == 'PAID' %}
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle">PAID</span>
+                                    {% else %}
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">PENDING</span>
+                                    {% endif %}
+                                </div>
                             </td>
                             <td>
                                 {% if row.order.status == 'DELIVERED' %}
                                     <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill">Delivered</span>
                                 {% elif row.order.status == 'SHIPPED' %}
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 rounded-pill">Shipped</span>
+                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 rounded-pill">Shipped</span>
                                 {% elif row.order.status == 'PROCESSING' %}
                                     <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 rounded-pill">Processing</span>
                                 {% elif row.order.status == 'CONFIRMED' %}
-                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 rounded-pill">Confirmed</span>
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 rounded-pill">Confirmed</span>
                                 {% elif row.order.status == 'PENDING' %}
                                     <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1 rounded-pill">Pending</span>
                                 {% elif row.order.status == 'CANCELLED' %}
@@ -132,11 +132,11 @@
                                 {% endif %}
                             </td>
                             <td class="text-end">
-                                <div class="btn-group">
+                                <div class="d-inline-flex gap-1">
                                     <a href="{% url 'vendor_order_detail' row.order.id %}" class="btn btn-sm btn-outline-secondary" title="View details">
                                         <i class="fa-solid fa-eye me-1"></i>Details
                                     </a>
-                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#statusModal{{ row.order.id }}" title="Change Status">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#statusModal{{ row.order.id }}" title="Update status">
                                         <i class="fa-solid fa-truck-fast"></i>
                                     </button>
                                 </div>
@@ -148,12 +148,12 @@
                                             <form action="{% url 'vendor_order_update_status' row.order.id %}" method="post">
                                                 {% csrf_token %}
                                                 <div class="modal-header">
-                                                    <h5 class="modal-title">Update Status: {{ row.order.order_number }}</h5>
+                                                    <h5 class="modal-title"><i class="fa-solid fa-truck-fast me-2 text-primary"></i>Update Status: {{ row.order.order_number }}</h5>
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                                 </div>
                                                 <div class="modal-body">
                                                     <div class="mb-3">
-                                                        <label class="form-label fw-semibold">Order Fulfillment Status</label>
+                                                        <label class="form-label">Order Fulfillment Status</label>
                                                         <select class="form-select" name="status" required>
                                                             <option value="CONFIRMED" {% if row.order.status == 'CONFIRMED' %}selected{% endif %}>CONFIRMED</option>
                                                             <option value="PROCESSING" {% if row.order.status == 'PROCESSING' %}selected{% endif %}>PROCESSING (Packaging)</option>
@@ -163,15 +163,15 @@
                                                         </select>
                                                     </div>
                                                     <div class="mb-3">
-                                                        <label class="form-label fw-semibold">Courier / Logistics Provider</label>
-                                                        <input class="form-control" name="courier_name" placeholder="e.g. Delhivery, BlueDart, DTDC">
+                                                        <label class="form-label">Courier / Logistics Provider</label>
+                                                        <input class="form-control" name="courier_name" placeholder="e.g. Shadowfax, Delhivery, BlueDart">
                                                     </div>
                                                     <div class="mb-3">
-                                                        <label class="form-label fw-semibold">Tracking Number / AWB</label>
+                                                        <label class="form-label">Tracking Number / AWB</label>
                                                         <input class="form-control font-monospace" name="tracking_number" placeholder="e.g. BD-8849102">
                                                     </div>
-                                                    <div class="mb-3">
-                                                        <label class="form-label fw-semibold">Status Notes</label>
+                                                    <div class="mb-0">
+                                                        <label class="form-label">Status Notes</label>
                                                         <textarea class="form-control" name="notes" rows="2" placeholder="Optional dispatch or fulfillment comments..."></textarea>
                                                     </div>
                                                 </div>
@@ -188,7 +188,7 @@
                     {% empty %}
                         <tr>
                             <td colspan="8" class="text-center py-5 text-secondary">
-                                <i class="fa-solid fa-bag-shopping d-block fs-2 mb-2"></i>
+                                <i class="fa-solid fa-bag-shopping d-block fs-2 mb-2 opacity-50"></i>
                                 No customer orders found for the selected filter.
                             </td>
                         </tr>

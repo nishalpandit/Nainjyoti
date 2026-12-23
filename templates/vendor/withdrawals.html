@@ -10,44 +10,69 @@
 {% endblock %}
 
 {% block vendor_content %}
+    <div class="vendor-page-header">
+        <div>
+            <h1>Withdrawals &amp; Settlements</h1>
+            <p>Request bank payouts from your cleared earnings and track UTR settlement references.</p>
+        </div>
+    </div>
 
     <!-- Stat Cards -->
     <div class="row g-3 mb-4">
         <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm p-3 border-primary border-opacity-25" style="background:#f5f3ff;">
-                <div class="stat-label text-primary">Available for Payout</div>
-                <div class="stat-value fs-4 text-primary fw-bold">₹{{ bal_summary.available_balance|floatformat:2 }}</div>
-                <div class="stat-foot text-secondary">Ready for instant request</div>
+            <div class="card stat-card stat-card-accent">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="stat-label text-primary">Available for Payout</div>
+                        <div class="stat-value text-primary">₹{{ bal_summary.available_balance|floatformat:2 }}</div>
+                        <div class="stat-foot">Ready for instant request</div>
+                    </div>
+                    <div class="icon-tile brand"><i class="fa-solid fa-wallet"></i></div>
+                </div>
             </div>
         </div>
         <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm p-3">
-                <div class="stat-label">Pending Orders Clearance</div>
-                <div class="stat-value fs-4 text-warning">₹{{ bal_summary.pending_clearance|floatformat:2 }}</div>
-                <div class="stat-foot text-secondary">Awaiting order delivery</div>
+            <div class="card stat-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="stat-label">Pending Clearance</div>
+                        <div class="stat-value text-warning-emphasis">₹{{ bal_summary.pending_clearance|floatformat:2 }}</div>
+                        <div class="stat-foot">Awaiting order delivery</div>
+                    </div>
+                    <div class="icon-tile warning"><i class="fa-solid fa-hourglass-half"></i></div>
+                </div>
             </div>
         </div>
         <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm p-3">
-                <div class="stat-label">Total Settled to Bank</div>
-                <div class="stat-value fs-4 text-success">₹{{ bal_summary.total_withdrawn|floatformat:2 }}</div>
-                <div class="stat-foot text-secondary">Transferred via NEFT/IMPS</div>
+            <div class="card stat-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="stat-label">Settled to Bank</div>
+                        <div class="stat-value text-success">₹{{ bal_summary.total_withdrawn|floatformat:2 }}</div>
+                        <div class="stat-foot">Transferred via NEFT/IMPS</div>
+                    </div>
+                    <div class="icon-tile success"><i class="fa-solid fa-circle-check"></i></div>
+                </div>
             </div>
         </div>
         <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm p-3">
-                <div class="stat-label">Registered Bank</div>
-                <div class="stat-value fs-6 fw-bold text-dark text-truncate">{{ vendor.bank_name|default:"HDFC Bank" }}</div>
-                <div class="stat-foot text-secondary font-monospace">{{ vendor.account_number|default:"Not configured" }}</div>
+            <div class="card stat-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div class="min-w-0">
+                        <div class="stat-label">Registered Bank</div>
+                        <div class="stat-value fs-5 text-truncate">{{ vendor.bank_name|default:"HDFC Bank" }}</div>
+                        <div class="stat-foot font-monospace text-truncate">{{ vendor.account_number|default:"Not configured" }}</div>
+                    </div>
+                    <div class="icon-tile info"><i class="fa-solid fa-building-columns"></i></div>
+                </div>
             </div>
         </div>
     </div>
 
     <div class="row g-4 mb-4">
-        <!-- Payout Request Form -->
         <div class="col-lg-5">
-            <div class="card shadow-sm h-100">
-                <div class="card-header bg-white py-3 border-bottom">
+            <div class="card h-100">
+                <div class="card-header">
                     <h5 class="card-title mb-0"><i class="fa-solid fa-money-bill-transfer me-2 text-primary"></i>Request Withdrawal</h5>
                 </div>
                 <div class="card-body">
@@ -55,36 +80,36 @@
                         <form action="{% url 'vendor_payout_request' %}" method="post">
                             {% csrf_token %}
                             <div class="mb-3">
-                                <label class="form-label fw-semibold">Withdrawal Amount (₹) <span class="text-danger">*</span></label>
+                                <label class="form-label">Withdrawal Amount (₹) <span class="text-danger">*</span></label>
                                 <div class="input-group">
-                                    <span class="input-group-text bg-light">₹</span>
+                                    <span class="input-group-text bg-light fw-bold">₹</span>
                                     <input class="form-control" type="number" name="amount" min="100" max="{{ bal_summary.available_balance }}" step="0.01" required placeholder="Enter amount">
                                 </div>
                                 <div class="form-text">Maximum eligible: ₹{{ bal_summary.available_balance|floatformat:2 }}</div>
                             </div>
 
-                            <div class="alert alert-light border small mb-3">
-                                <div class="fw-bold mb-1">Destination Account:</div>
-                                <div>Bank: <strong>{{ vendor.bank_name|default:"HDFC Bank" }}</strong></div>
-                                <div>Account: <span class="font-monospace">{{ vendor.account_number|default:"50100492817291" }}</span></div>
-                                <div>IFSC: <span class="font-monospace">{{ vendor.ifsc_code|default:"HDFC0000123" }}</span></div>
-                                <div class="mt-2 text-secondary">To change bank account details, visit <a href="{% url 'vendor_settings' %}">Store Settings</a>.</div>
+                            <div class="p-3 bg-light border rounded-3 small mb-3">
+                                <div class="fw-bold text-dark mb-1">Destination Account</div>
+                                <div>Bank: <strong class="text-dark">{{ vendor.bank_name|default:"HDFC Bank" }}</strong></div>
+                                <div>Account: <span class="font-monospace text-dark">{{ vendor.account_number|default:"Not configured" }}</span></div>
+                                <div>IFSC: <span class="font-monospace text-dark">{{ vendor.ifsc_code|default:"—" }}</span></div>
+                                <div class="mt-2 text-secondary">Update bank details anytime in <a href="{% url 'vendor_settings' %}" class="fw-semibold">Store Settings</a>.</div>
                             </div>
 
                             <div class="mb-3">
-                                <label class="form-label fw-semibold">Disbursement Reference / Notes</label>
+                                <label class="form-label">Disbursement Reference / Notes</label>
                                 <textarea class="form-control" name="notes" rows="2" placeholder="Optional reference note..."></textarea>
                             </div>
 
-                            <button type="submit" class="btn btn-primary w-100 py-2">
+                            <button type="submit" class="btn btn-primary w-100">
                                 <i class="fa-solid fa-paper-plane me-2"></i>Submit Payout Request
                             </button>
                         </form>
                     {% else %}
                         <div class="text-center py-4 text-secondary">
-                            <i class="fa-solid fa-wallet fs-1 text-secondary mb-3 d-block opacity-50"></i>
+                            <div class="icon-tile brand mx-auto mb-3"><i class="fa-solid fa-wallet"></i></div>
                             <h6 class="fw-bold text-dark">No Available Balance</h6>
-                            <p class="small mb-3">You currently do not have cleared earnings available for payout. Funds unlock automatically once your shipped orders are delivered to customers.</p>
+                            <p class="small mb-3">Cleared earnings unlock automatically once shipped orders are delivered to customers.</p>
                             <a href="{% url 'vendor_orders' %}" class="btn btn-sm btn-outline-primary">View Orders in Progress</a>
                         </div>
                     {% endif %}
@@ -92,32 +117,31 @@
             </div>
         </div>
 
-        <!-- Bank Verification Info -->
         <div class="col-lg-7">
-            <div class="card shadow-sm h-100">
-                <div class="card-header bg-white py-3 border-bottom">
+            <div class="card h-100">
+                <div class="card-header">
                     <h5 class="card-title mb-0"><i class="fa-solid fa-shield-halved me-2 text-success"></i>Settlement Policy &amp; Security</h5>
                 </div>
-                <div class="card-body">
-                    <div class="d-flex align-items-start mb-3">
-                        <div class="badge bg-success-subtle text-success p-2 rounded-circle me-3"><i class="fa-solid fa-check"></i></div>
+                <div class="card-body py-2">
+                    <div class="policy-item">
+                        <div class="policy-icon bg-success-subtle text-success"><i class="fa-solid fa-check"></i></div>
                         <div>
-                            <strong class="text-dark">Automated NEFT / IMPS Transfers</strong>
-                            <div class="text-secondary small">Approved payout requests are processed via automated banking settlement batches within 24–48 business hours.</div>
+                            <strong class="text-dark d-block mb-1">Automated NEFT / IMPS Transfers</strong>
+                            <div class="text-secondary small">Approved payout requests are processed via banking settlement batches within 24–48 business hours.</div>
                         </div>
                     </div>
-                    <div class="d-flex align-items-start mb-3">
-                        <div class="badge bg-primary-subtle text-primary p-2 rounded-circle me-3"><i class="fa-solid fa-percent"></i></div>
+                    <div class="policy-item">
+                        <div class="policy-icon bg-primary-subtle text-primary"><i class="fa-solid fa-percent"></i></div>
                         <div>
-                            <strong class="text-dark">Clear 5% Platform Commission</strong>
-                            <div class="text-secondary small">Platform fees are pre-deducted at the time orders are fulfilled, meaning 100% of your available balance is disbursed with no hidden charges.</div>
+                            <strong class="text-dark d-block mb-1">Transparent 5% Platform Commission</strong>
+                            <div class="text-secondary small">Platform fees are pre-deducted at order fulfillment, so 100% of your available balance is disbursed with zero hidden fees.</div>
                         </div>
                     </div>
-                    <div class="d-flex align-items-start">
-                        <div class="badge bg-info-subtle text-info-emphasis p-2 rounded-circle me-3"><i class="fa-solid fa-lock"></i></div>
+                    <div class="policy-item">
+                        <div class="policy-icon bg-info-subtle text-info-emphasis"><i class="fa-solid fa-lock"></i></div>
                         <div>
-                            <strong class="text-dark">Verified Bank Account Security</strong>
-                            <div class="text-secondary small">Withdrawals are strictly locked to the registered vendor bank account (A/C ending with {{ vendor.account_number|slice:"-4:" }}).</div>
+                            <strong class="text-dark d-block mb-1">Verified Bank Account Lock</strong>
+                            <div class="text-secondary small">Withdrawals are strictly restricted to your registered seller account (ending in {{ vendor.account_number|slice:"-4:"|default:"XXXX" }}).</div>
                         </div>
                     </div>
                 </div>
@@ -126,12 +150,12 @@
     </div>
 
     <!-- Settlement History Table -->
-    <div class="card shadow-sm">
-        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-            <h5 class="card-title mb-0">Disbursement &amp; Settlement History</h5>
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="card-title mb-0"><i class="fa-solid fa-clock-rotate-left me-2 text-primary"></i>Disbursement &amp; Settlement History</h5>
             <span class="text-secondary small">
                 {% if page_obj %}
-                    Showing <strong>{{ page_obj.start_index }}-{{ page_obj.end_index }}</strong> of <strong>{{ page_obj.paginator.count }}</strong> records
+                    Showing <strong class="text-dark">{{ page_obj.start_index }}–{{ page_obj.end_index }}</strong> of <strong class="text-dark">{{ page_obj.paginator.count }}</strong> records
                 {% else %}
                     {{ payouts|length }} records
                 {% endif %}
@@ -139,7 +163,7 @@
         </div>
         <div class="table-responsive">
             <table class="table align-middle mb-0 table-hover">
-                <thead class="table-light">
+                <thead>
                     <tr>
                         <th>Payout #</th>
                         <th>Requested Date</th>
@@ -152,24 +176,24 @@
                 <tbody>
                     {% for p in payouts %}
                         <tr>
-                            <td><span class="font-monospace fw-bold">{{ p.payout_number }}</span></td>
+                            <td><span class="font-monospace fw-bold text-dark">{{ p.payout_number }}</span></td>
                             <td class="text-secondary small">{{ p.requested_at|date:"d M Y, h:i A" }}</td>
                             <td class="fw-bold text-dark">₹{{ p.amount|floatformat:2 }}</td>
                             <td>
-                                <div class="fw-medium text-dark">{{ p.bank_name }}</div>
+                                <div class="fw-semibold text-dark">{{ p.bank_name }}</div>
                                 <div class="text-secondary small font-monospace">{{ p.account_number }} (IFSC: {{ p.ifsc_code }})</div>
                             </td>
                             <td>
                                 {% if p.status == 'COMPLETED' %}
                                     <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill">Completed</span>
                                 {% elif p.status == 'PROCESSING' %}
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 rounded-pill">In Processing</span>
+                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 rounded-pill">In Processing</span>
                                 {% elif p.status == 'PENDING' %}
                                     <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 rounded-pill">Pending Batch</span>
                                 {% elif p.status == 'REJECTED' %}
                                     <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 rounded-pill">Rejected</span>
                                 {% else %}
-                                    <span class="badge bg-secondary px-2 py-1 rounded-pill">{{ p.get_status_display }}</span>
+                                    <span class="badge bg-secondary-subtle text-secondary border px-2 py-1 rounded-pill">{{ p.get_status_display }}</span>
                                 {% endif %}
                             </td>
                             <td class="font-monospace text-secondary small">
@@ -179,7 +203,7 @@
                     {% empty %}
                         <tr>
                             <td colspan="6" class="text-center py-5 text-secondary">
-                                <i class="fa-solid fa-clock-rotate-left d-block fs-2 mb-2"></i>
+                                <i class="fa-solid fa-clock-rotate-left d-block fs-2 mb-2 opacity-50"></i>
                                 No settlement requests submitted yet.
                             </td>
                         </tr>

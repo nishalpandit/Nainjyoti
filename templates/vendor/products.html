@@ -6,8 +6,8 @@
 {% block nav_products %}active{% endblock %}
 
 {% block topbar_actions %}
-    <a class="btn btn-primary btn-sm px-3 shadow-sm me-2 d-inline-flex align-items-center" href="{% url 'vendor_product_add' %}">
-        <i class="fa-solid fa-plus me-1"></i>Add product
+    <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" href="{% url 'vendor_product_add' %}">
+        <i class="fa-solid fa-plus"></i><span>Add product</span>
     </a>
 {% endblock %}
 
@@ -16,51 +16,80 @@
 {% endblock %}
 
 {% block vendor_content %}
+    <div class="vendor-page-header">
+        <div>
+            <h1>Product Catalog</h1>
+            <p>Manage listings, pricing, variants, and stock availability across your storefront.</p>
+        </div>
+        <a class="btn btn-primary d-inline-flex align-items-center gap-1" href="{% url 'vendor_product_add' %}">
+            <i class="fa-solid fa-plus"></i><span>Add Product</span>
+        </a>
+    </div>
 
     <!-- Quick Stats -->
     <div class="row g-3 mb-4">
-        <div class="col-6 col-md-3">
-            <div class="card stat-card shadow-sm p-3">
-                <div class="stat-label">Total Listings</div>
-                <div class="stat-value fs-4">{{ total_count }}</div>
-                <div class="stat-foot text-secondary">Active in catalog</div>
+        <div class="col-6 col-xl-3">
+            <div class="card stat-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="stat-label">Total Listings</div>
+                        <div class="stat-value">{{ total_count }}</div>
+                        <div class="stat-foot">Active in catalog</div>
+                    </div>
+                    <div class="icon-tile brand"><i class="fa-solid fa-box-open"></i></div>
+                </div>
             </div>
         </div>
-        <div class="col-6 col-md-3">
-            <div class="card stat-card shadow-sm p-3">
-                <div class="stat-label">In Stock</div>
-                <div class="stat-value fs-4 text-success">{{ in_stock_count }}</div>
-                <div class="stat-foot text-secondary">Healthy stock (&gt;10)</div>
+        <div class="col-6 col-xl-3">
+            <div class="card stat-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="stat-label">In Stock</div>
+                        <div class="stat-value text-success">{{ in_stock_count }}</div>
+                        <div class="stat-foot">Healthy stock (&gt;10)</div>
+                    </div>
+                    <div class="icon-tile success"><i class="fa-solid fa-circle-check"></i></div>
+                </div>
             </div>
         </div>
-        <div class="col-6 col-md-3">
-            <div class="card stat-card shadow-sm p-3">
-                <div class="stat-label">Low Stock</div>
-                <div class="stat-value fs-4 text-warning">{{ low_stock_count }}</div>
-                <div class="stat-foot text-secondary">Needs re-order (&le;10)</div>
+        <div class="col-6 col-xl-3">
+            <div class="card stat-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="stat-label">Low Stock</div>
+                        <div class="stat-value text-warning-emphasis">{{ low_stock_count }}</div>
+                        <div class="stat-foot">Needs re-order (&le;10)</div>
+                    </div>
+                    <div class="icon-tile warning"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                </div>
             </div>
         </div>
-        <div class="col-6 col-md-3">
-            <div class="card stat-card shadow-sm p-3">
-                <div class="stat-label">Out of Stock</div>
-                <div class="stat-value fs-4 text-danger">{{ out_of_stock_count }}</div>
-                <div class="stat-foot text-secondary">Sold out</div>
+        <div class="col-6 col-xl-3">
+            <div class="card stat-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="stat-label">Out of Stock</div>
+                        <div class="stat-value text-danger">{{ out_of_stock_count }}</div>
+                        <div class="stat-foot">Sold out</div>
+                    </div>
+                    <div class="icon-tile" style="background:#fef2f2;color:#b91c1c;"><i class="fa-solid fa-circle-xmark"></i></div>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- Products Card -->
-    <div class="card shadow-sm">
-        <div class="card-head p-3 border-bottom">
+    <div class="card">
+        <div class="card-header">
             <form method="get" class="row g-2 align-items-center">
-                <div class="col-md-4">
-                    <div class="input-group">
-                        <span class="input-group-text bg-white border-end-0"><i class="fa-solid fa-magnifying-glass text-secondary"></i></span>
+                <div class="col-md-5">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white border-end-0"><i class="fa-solid fa-magnifying-glass"></i></span>
                         <input class="form-control border-start-0" type="search" name="q" value="{{ search_query }}" placeholder="Search by name, SKU...">
                     </div>
                 </div>
                 <div class="col-md-3">
-                    <select class="form-select" name="category" onchange="this.form.submit()">
+                    <select class="form-select form-select-sm" name="category" onchange="this.form.submit()">
                         <option value="">All Categories</option>
                         {% for cat in categories %}
                             <option value="{{ cat.id }}" {% if selected_category == cat.id %}selected{% endif %}>{{ cat.name }}</option>
@@ -68,22 +97,17 @@
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <select class="form-select" name="status" onchange="this.form.submit()">
+                    <select class="form-select form-select-sm" name="status" onchange="this.form.submit()">
                         <option value="ALL" {% if selected_status == 'ALL' or not selected_status %}selected{% endif %}>All Statuses</option>
                         <option value="ACTIVE" {% if selected_status == 'ACTIVE' %}selected{% endif %}>Active</option>
                         <option value="INACTIVE" {% if selected_status == 'INACTIVE' %}selected{% endif %}>Inactive</option>
                     </select>
                 </div>
-                <div class="col-md-1 d-flex gap-2">
-                    <button type="submit" class="btn btn-outline-primary w-100">Filter</button>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-dark w-100">Filter</button>
                     {% if search_query or selected_category or selected_status %}
-                        <a href="{% url 'vendor_products' %}" class="btn btn-light border" title="Clear filters"><i class="fa-solid fa-xmark"></i></a>
+                        <a href="{% url 'vendor_products' %}" class="btn btn-sm btn-light border" title="Clear filters"><i class="fa-solid fa-xmark"></i></a>
                     {% endif %}
-                </div>
-                <div class="col-md-2 text-end">
-                    <a class="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center" href="{% url 'vendor_product_add' %}">
-                        <i class="fa-solid fa-plus me-1"></i>Add product
-                    </a>
                 </div>
             </form>
         </div>
@@ -109,9 +133,9 @@
                             <td class="text-secondary small fw-semibold">{{ page_obj.start_index|add:forloop.counter0|default:forloop.counter }}</td>
                             <td>
                                 <div class="d-flex align-items-center">
-                                    <div class="me-3 rounded d-flex align-items-center justify-content-center border" style="width:42px;height:42px;background:#f8fafc;color:#6366f1;font-size:16px;">
+                                    <div class="product-thumb-box me-3">
                                         {% if p.image_url %}
-                                            <img src="{{ p.image_url }}" alt="{{ p.name }}" class="rounded" style="width:100%;height:100%;object-fit:cover;">
+                                            <img src="{{ p.image_url }}" alt="{{ p.name }}">
                                         {% else %}
                                             <i class="fa-solid fa-bag-shopping"></i>
                                         {% endif %}

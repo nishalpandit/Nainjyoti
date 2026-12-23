@@ -10,40 +10,50 @@
 {% endblock %}
 
 {% block vendor_content %}
+    <div class="vendor-page-header">
+        <div>
+            <h1>{% if is_edit %}Edit Product{% else %}Add New Product{% endif %}</h1>
+            <p>{% if is_edit %}Update listing details, pricing, stock, and product imagery.{% else %}Publish a new handcrafted product to your Assam Crafts storefront.{% endif %}</p>
+        </div>
+        <a href="{% url 'vendor_products' %}" class="btn btn-light border">
+            <i class="fa-solid fa-arrow-left me-1"></i>Back to Products
+        </a>
+    </div>
 
-    <div class="card shadow-sm">
+    <div class="card">
+        <div class="card-header">
+            <h5><i class="fa-solid fa-box-open me-2 text-primary"></i>Product Listing Information</h5>
+        </div>
         <div class="card-body p-4">
             <form method="post" enctype="multipart/form-data">
                 {% csrf_token %}
                 {% if product and product.has_variants %}
-                    <div class="col-12">
-                        <div class="alert alert-primary border d-flex align-items-center justify-content-between p-3 rounded-3 mb-2 shadow-sm">
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="rounded-circle bg-white text-primary p-2 d-flex align-items-center justify-content-center shadow-sm" style="width:40px;height:40px;">
-                                    <i class="fa-solid fa-layer-group fs-5"></i>
-                                </div>
-                                <div>
-                                    <div class="fw-bold text-dark">This product has {{ product.active_variant_count }} configured variant{{ product.active_variant_count|pluralize }}.</div>
-                                    <div class="text-secondary small">Combined stock is calculated dynamically from active variants (Total: <strong>{{ product.stock_quantity }} units</strong>). Stock and option prices must be managed at the variant level.</div>
-                                </div>
+                    <div class="alert alert-primary border border-primary-subtle d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 rounded-3 mb-4">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="icon-tile brand bg-white border border-primary-subtle">
+                                <i class="fa-solid fa-layer-group"></i>
                             </div>
-                            <a href="{% url 'vendor_products' %}?open_variants={{ product.id }}" class="btn btn-sm btn-primary text-nowrap">
-                                <i class="fa-solid fa-sliders me-1"></i>Manage Variants
-                            </a>
+                            <div>
+                                <div class="fw-bold text-dark">This product has {{ product.active_variant_count }} configured variant{{ product.active_variant_count|pluralize }}.</div>
+                                <div class="text-secondary small">Combined stock is calculated dynamically from active variants (Total: <strong>{{ product.stock_quantity }} units</strong>).</div>
+                            </div>
                         </div>
+                        <a href="{% url 'vendor_products' %}?open_variants={{ product.id }}" class="btn btn-sm btn-primary text-nowrap">
+                            <i class="fa-solid fa-sliders me-1"></i>Manage Variants
+                        </a>
                     </div>
                 {% endif %}
 
                 <div class="row g-3">
                     <div class="col-md-8">
-                        <label class="form-label fw-semibold" for="name">Product Name <span class="text-danger">*</span></label>
+                        <label class="form-label" for="name">Product Name <span class="text-danger">*</span></label>
                         <input class="form-control" id="name" name="name" required maxlength="200"
-                               placeholder="e.g. Pure Kashmiri Handwoven Pashmina Shawl"
+                               placeholder="e.g. Pure Handwoven Muga Silk Shawl"
                                value="{{ product.name|default:'' }}">
                     </div>
 
                     <div class="col-md-4">
-                        <label class="form-label fw-semibold" for="sku">SKU Code</label>
+                        <label class="form-label" for="sku">SKU Code</label>
                         <input class="form-control font-monospace" id="sku" name="sku" maxlength="50"
                                placeholder="Leave blank to auto-generate"
                                value="{{ product.sku|default:'' }}">
@@ -51,7 +61,7 @@
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold" for="category">Category <span class="text-danger">*</span></label>
+                        <label class="form-label" for="category">Category <span class="text-danger">*</span></label>
                         <select class="form-select" id="category" name="category_id" required>
                             <option value="">-- Choose Category --</option>
                             {% for cat in categories %}
@@ -63,23 +73,23 @@
                     </div>
 
                     <div class="col-md-3">
-                        <label class="form-label fw-semibold" for="price">Selling Price (₹) <span class="text-danger">*</span></label>
+                        <label class="form-label" for="price">Selling Price (₹) <span class="text-danger">*</span></label>
                         <input class="form-control" id="price" name="price" type="number" min="0" step="0.01" required
                                placeholder="0.00" value="{{ product.price|default:'' }}">
                         {% if product and product.has_variants %}
-                            <div class="form-text text-secondary" style="font-size:11px;">
-                                Base catalog price. Effective storefront price: <strong>₹{{ product.customer_effective_price|floatformat:2 }}</strong>
+                            <div class="form-text">
+                                Effective storefront price: <strong>₹{{ product.customer_effective_price|floatformat:2 }}</strong>
                             </div>
                         {% endif %}
                     </div>
 
                     <div class="col-md-3">
-                        <label class="form-label fw-semibold" for="stock">Available Stock Units <span class="text-danger">*</span></label>
+                        <label class="form-label" for="stock">Available Stock Units <span class="text-danger">*</span></label>
                         {% if product and product.has_variants %}
                             <input class="form-control bg-light text-muted" id="stock" name="stock_quantity" type="number" readonly
                                    value="{{ product.stock_quantity }}">
-                            <div class="form-text text-primary" style="font-size:11px;">
-                                <i class="fa-solid fa-lock me-1"></i>Locked: managed via variants ({{ product.active_variant_count }} active).
+                            <div class="form-text text-primary">
+                                <i class="fa-solid fa-lock me-1"></i>Managed via variants ({{ product.active_variant_count }} active).
                             </div>
                         {% else %}
                             <input class="form-control" id="stock" name="stock_quantity" type="number" min="0" step="1" required
@@ -88,26 +98,22 @@
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold" for="status">Listing Status</label>
+                        <label class="form-label" for="status">Listing Status</label>
                         <select class="form-select" id="status" name="status">
                             <option value="ACTIVE" {% if not product or product.status == 'ACTIVE' %}selected{% endif %}>ACTIVE (Visible to buyers)</option>
                             <option value="INACTIVE" {% if product.status == 'INACTIVE' %}selected{% endif %}>INACTIVE (Draft / Hidden)</option>
                         </select>
                     </div>
 
-                    <!-- Product Image Upload Component -->
-                    <div class="col-12">
-                        <label class="form-label fw-semibold d-block">
+                    <div class="col-12 mt-2">
+                        <label class="form-label d-block">
                             Product Image <span class="text-secondary fw-normal">(Upload photo from your device)</span>
                         </label>
-
                         <div class="row g-3 align-items-center">
                             <div class="col-md-8">
-                                <!-- Drag & Drop / File Input Box -->
-                                <div id="dropZone" class="border border-2 border-dashed rounded-3 p-4 text-center position-relative" 
-                                     style="background: #fafafa; border-color: #cbd5e1; cursor: pointer; transition: all 0.2s ease;">
-                                    <input type="file" id="product_image_file" name="image" accept="image/*" class="position-absolute top-0 start-0 w-100 h-100 opacity-0" style="cursor: pointer;">
-                                    
+                                <div id="dropZone" class="upload-dropzone">
+                                    <input type="file" id="product_image_file" name="image" accept="image/*" class="position-absolute top-0 start-0 w-100 h-100 opacity-0" style="cursor:pointer;">
+
                                     <div id="uploadPrompt" class="{% if product.image_url %}d-none{% endif %}">
                                         <div class="mb-2">
                                             <i class="fa-solid fa-cloud-arrow-up text-primary fs-1"></i>
@@ -116,14 +122,11 @@
                                         <div class="text-secondary small">Supports PNG, JPG, JPEG, WEBP up to 5 MB</div>
                                     </div>
 
-                                    <!-- Live Preview Container -->
-                                    <div id="previewContainer" class="{% if not product.image_url %}d-none{% endif %} d-flex align-items-center justify-content-center gap-3">
-                                        <div class="position-relative">
-                                            <img id="imagePreview" src="{{ product.image_url|default:'' }}" alt="Preview" 
-                                                 class="rounded-3 border shadow-sm" style="max-height: 120px; max-width: 140px; object-fit: cover;">
-                                        </div>
+                                    <div id="previewContainer" class="{% if not product.image_url %}d-none{% endif %} d-flex align-items-center justify-content-center gap-3 flex-wrap">
+                                        <img id="imagePreview" src="{{ product.image_url|default:'' }}" alt="Preview"
+                                             class="rounded-3 border shadow-sm" style="max-height:120px;max-width:140px;object-fit:cover;">
                                         <div class="text-start">
-                                            <div id="previewFileName" class="fw-bold text-dark small text-truncate" style="max-width: 200px;">
+                                            <div id="previewFileName" class="fw-bold text-dark small text-truncate" style="max-width:220px;">
                                                 {% if product.image_url %}Current Photo{% else %}Selected Photo{% endif %}
                                             </div>
                                             <div id="previewFileSize" class="text-secondary small mb-2">Ready for upload</div>
@@ -135,23 +138,22 @@
                                 </div>
                             </div>
 
-                            <!-- Optional Image URL fallback -->
                             <div class="col-md-4">
                                 <div class="p-3 bg-light rounded-3 border">
-                                    <label class="form-label small fw-semibold text-secondary mb-1" for="image_url">
+                                    <label class="form-label small text-secondary mb-1" for="image_url">
                                         <i class="fa-solid fa-link me-1"></i>Or Remote Image URL
                                     </label>
                                     <input class="form-control form-control-sm" id="image_url" name="image_url" type="url"
                                            placeholder="https://example.com/photo.jpg"
                                            value="{% if product.image_url and 'http' in product.image_url %}{{ product.image_url }}{% endif %}">
-                                    <div class="form-text" style="font-size: 11px;">Optional: link directly if image is already hosted.</div>
+                                    <div class="form-text">Optional direct link if image is hosted externally.</div>
                                 </div>
                             </div>
                         </div>
                     </div>
 
                     <div class="col-12">
-                        <label class="form-label fw-semibold" for="description">Detailed Description</label>
+                        <label class="form-label" for="description">Detailed Description</label>
                         <textarea class="form-control" id="description" name="description" rows="4"
                                   placeholder="Provide authentic details about materials, care instructions, origin, dimensions...">{{ product.description|default:'' }}</textarea>
                     </div>
@@ -200,17 +202,14 @@ document.addEventListener('DOMContentLoaded', function() {
     if (dropZone) {
         dropZone.addEventListener('dragover', (e) => {
             e.preventDefault();
-            dropZone.style.borderColor = '#4f46e5';
-            dropZone.style.background = '#eef2ff';
+            dropZone.classList.add('is-dragover');
         });
         dropZone.addEventListener('dragleave', (e) => {
             e.preventDefault();
-            dropZone.style.borderColor = '#cbd5e1';
-            dropZone.style.background = '#fafafa';
+            dropZone.classList.remove('is-dragover');
         });
-        dropZone.addEventListener('drop', (e) => {
-            dropZone.style.borderColor = '#cbd5e1';
-            dropZone.style.background = '#fafafa';
+        dropZone.addEventListener('drop', () => {
+            dropZone.classList.remove('is-dragover');
         });
     }
 });

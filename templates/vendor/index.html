@@ -6,8 +6,8 @@
 {% block nav_dashboard %}active{% endblock %}
 
 {% block topbar_actions %}
-    <a class="btn btn-primary btn-sm px-3 shadow-sm me-2 d-inline-flex align-items-center" href="{% url 'vendor_product_add' %}">
-        <i class="fa-solid fa-plus me-1"></i>Add product
+    <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" href="{% url 'vendor_product_add' %}">
+        <i class="fa-solid fa-plus"></i><span>Add product</span>
     </a>
 {% endblock %}
 
@@ -16,60 +16,70 @@
 {% endblock %}
 
 {% block vendor_content %}
+    <div class="vendor-page-header">
+        <div>
+            <h1>Welcome back, {{ vendor.owner_name|default:vendor.business_name|default:"Seller" }}</h1>
+            <p>Track your daily sales, order fulfillment progress, inventory health, and available balance.</p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'vendor_orders' %}" class="btn btn-light border"><i class="fa-solid fa-bag-shopping me-1"></i>View Orders</a>
+            <a href="{% url 'vendor_withdrawals' %}" class="btn btn-dark"><i class="fa-solid fa-wallet me-1"></i>Request Payout</a>
+        </div>
+    </div>
 
     <!-- KPI Metric Cards -->
     <div class="row g-3 mb-4">
         <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm h-100">
-                <div class="d-flex justify-content-between">
+            <div class="card stat-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
                     <div>
                         <div class="stat-label">Gross Sales</div>
                         <div class="stat-value">₹{{ gross_sales|floatformat:2 }}</div>
-                        <div class="stat-foot"><span class="trend text-success"><i class="fa-solid fa-arrow-trend-up me-1"></i>Verified</span> across all orders</div>
+                        <div class="stat-foot"><span class="trend"><i class="fa-solid fa-arrow-trend-up me-1"></i>Verified</span> across all orders</div>
                     </div>
-                    <div class="icon-tile" style="background:#eef2ff;color:#4f46e5;"><i class="fa-solid fa-indian-rupee-sign"></i></div>
+                    <div class="icon-tile brand"><i class="fa-solid fa-indian-rupee-sign"></i></div>
                 </div>
             </div>
         </div>
         <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm h-100">
-                <div class="d-flex justify-content-between">
+            <div class="card stat-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
                     <div>
                         <div class="stat-label">Total Orders</div>
                         <div class="stat-value">{{ total_orders }}</div>
-                        <div class="stat-foot"><span class="trend text-primary">{{ bal_summary.pending_clearance|yesno:"Active,None" }}</span> customer orders</div>
+                        <div class="stat-foot"><span class="fw-semibold text-primary">{{ bal_summary.pending_clearance|yesno:"Active,None" }}</span> customer orders</div>
                     </div>
-                    <div class="icon-tile" style="background:#f0fdf4;color:#16a34a;"><i class="fa-solid fa-bag-shopping"></i></div>
+                    <div class="icon-tile success"><i class="fa-solid fa-bag-shopping"></i></div>
                 </div>
             </div>
         </div>
         <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm h-100">
-                <div class="d-flex justify-content-between">
+            <div class="card stat-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
                     <div>
                         <div class="stat-label">Products Listed</div>
                         <div class="stat-value">{{ products_count }}</div>
                         <div class="stat-foot">
                             {% if low_stock_count > 0 %}
-                                <span class="text-warning fw-semibold">{{ low_stock_count }} low stock</span>
+                                <span class="text-warning-emphasis fw-semibold">{{ low_stock_count }} low stock</span>
                             {% else %}
                                 <span class="text-success fw-semibold">All healthy</span>
                             {% endif %}
                         </div>
                     </div>
-                    <div class="icon-tile" style="background:#fff7ed;color:#ea580c;"><i class="fa-solid fa-box"></i></div>
+                    <div class="icon-tile warning"><i class="fa-solid fa-box-open"></i></div>
                 </div>
             </div>
         </div>
         <div class="col-6 col-xl-3">
-            <div class="card stat-card shadow-sm h-100">
-                <div class="d-flex justify-content-between">
+            <div class="card stat-card stat-card-accent">
+                <div class="d-flex justify-content-between align-items-start gap-2">
                     <div>
                         <div class="stat-label">Available Balance</div>
-                        <div class="stat-value">₹{{ available_balance|floatformat:2 }}</div>
+                        <div class="stat-value text-primary">₹{{ available_balance|floatformat:2 }}</div>
                         <div class="stat-foot"><a href="{% url 'vendor_withdrawals' %}" class="text-decoration-none fw-semibold">Withdraw funds &rarr;</a></div>
                     </div>
-                    <div class="icon-tile" style="background:#faf5ff;color:#9333ea;"><i class="fa-solid fa-wallet"></i></div>
+                    <div class="icon-tile brand"><i class="fa-solid fa-wallet"></i></div>
                 </div>
             </div>
         </div>
@@ -78,27 +88,27 @@
     <!-- Charts and Snapshot Row -->
     <div class="row g-3 mb-4">
         <div class="col-lg-8">
-            <section class="card shadow-sm h-100">
-                <div class="card-head d-flex justify-content-between align-items-center">
+            <section class="card h-100">
+                <div class="card-head d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <h2>7-Day Store Performance</h2>
-                    <span class="badge bg-light text-secondary border">Live Storefront</span>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1">Live Storefront</span>
                 </div>
                 <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <div>
-                            <span class="stat-value" style="font-size:22px">₹{{ gross_sales|floatformat:2 }}</span>
-                            <span class="badge bg-success-subtle text-success ms-2" style="font-size:11px">5% Platform Fee Included</span>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                        <div class="d-flex align-items-center flex-wrap gap-2">
+                            <span class="stat-value m-0" style="font-size:24px;">₹{{ gross_sales|floatformat:2 }}</span>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1">5% Platform Fee Included</span>
                         </div>
                         <div class="legend">
-                            <span><i class="dot" style="background:#4f46e5;"></i>Daily Revenue</span>
-                            <span><i class="dot alt" style="background:#c7d2fe;"></i>Relative Target</span>
+                            <span><i class="dot"></i>Daily Revenue</span>
+                            <span><i class="dot alt"></i>Relative Target</span>
                         </div>
                     </div>
                     <div class="mini-chart">
                         {% for day in chart_days %}
                             <div class="bar-group" title="{{ day.label }}: ₹{{ day.value|floatformat:0 }}">
-                                <div class="bar" style="height:{{ day.height }}%;background:#4f46e5;"></div>
-                                <div class="bar alt" style="height:{{ day.alt_height }}%;background:#c7d2fe;"></div>
+                                <div class="bar" style="height:{{ day.height }}%;"></div>
+                                <div class="bar alt" style="height:{{ day.alt_height }}%;"></div>
                                 <span class="bar-label">{{ day.label }}</span>
                             </div>
                         {% endfor %}
@@ -107,38 +117,41 @@
             </section>
         </div>
         <div class="col-lg-4">
-            <section class="card shadow-sm h-100">
+            <section class="card h-100">
                 <div class="card-head d-flex justify-content-between align-items-center">
                     <h2>Store Snapshot</h2>
                     <a href="{% url 'vendor_inventory' %}" class="text-decoration-none small fw-semibold">View stock &rarr;</a>
                 </div>
-                <div class="card-body">
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-secondary">In stock items</span>
-                        <strong>{{ in_stock_count }} of {{ products_count }} products</strong>
-                    </div>
-                    <div class="progress mb-3" style="height:7px;border-radius:10px;">
-                        <div class="progress-bar bg-primary" role="progressbar" style="width:{{ in_stock_pct }}%"></div>
-                    </div>
-                    {% if low_stock_count > 0 %}
-                        <div class="alert alert-warning py-2 px-3 small mb-3 border-0 rounded-3">
-                            <i class="fa-solid fa-triangle-exclamation me-1"></i>
-                            <strong>{{ low_stock_count }} product{{ low_stock_count|pluralize }}</strong> running low on stock (&le;10 units).
+                <div class="card-body d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-secondary fw-medium">In-stock products</span>
+                            <strong class="text-dark">{{ in_stock_count }} of {{ products_count }}</strong>
                         </div>
-                    {% else %}
-                        <div class="alert alert-success py-2 px-3 small mb-3 border-0 rounded-3">
-                            <i class="fa-solid fa-circle-check me-1"></i>
-                            Catalog inventory is currently fully stocked.
+                        <div class="progress mb-3">
+                            <div class="progress-bar" role="progressbar" style="width:{{ in_stock_pct }}%"></div>
                         </div>
-                    {% endif %}
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-secondary">Fulfillment rate</span>
-                        <strong class="text-success">{{ fulfillment_rate }}%</strong>
+                        {% if low_stock_count > 0 %}
+                            <div class="alert alert-warning py-2 px-3 small mb-3 border border-warning-subtle rounded-3">
+                                <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                                <strong>{{ low_stock_count }} product{{ low_stock_count|pluralize }}</strong> running low (&le;10 units).
+                            </div>
+                        {% else %}
+                            <div class="alert alert-success py-2 px-3 small mb-3 border border-success-subtle rounded-3">
+                                <i class="fa-solid fa-circle-check me-1"></i>
+                                Catalog inventory is fully stocked.
+                            </div>
+                        {% endif %}
                     </div>
-                    <hr class="my-2">
-                    <div class="d-flex justify-content-between">
-                        <span class="text-secondary">Average order value</span>
-                        <strong>₹{{ avg_order_value|floatformat:2 }}</strong>
+                    <div>
+                        <div class="snapshot-row">
+                            <span class="text-secondary">Fulfillment rate</span>
+                            <strong class="text-success">{{ fulfillment_rate }}%</strong>
+                        </div>
+                        <div class="snapshot-row">
+                            <span class="text-secondary">Average order value</span>
+                            <strong class="text-dark">₹{{ avg_order_value|floatformat:2 }}</strong>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -146,15 +159,15 @@
     </div>
 
     <!-- Recent Orders Table -->
-    <section class="card shadow-sm">
-        <div class="card-head d-flex justify-content-between align-items-center">
+    <section class="card">
+        <div class="card-head d-flex justify-content-between align-items-center flex-wrap gap-2">
             <h2>Recent Orders</h2>
             <a href="{% url 'vendor_orders' %}" class="text-decoration-none small fw-semibold">
                 View all orders ({{ total_orders }}) <i class="fa-solid fa-arrow-right ms-1"></i>
             </a>
         </div>
         <div class="table-responsive">
-            <table class="table align-middle mb-0">
+            <table class="table align-middle mb-0 table-hover">
                 <thead>
                     <tr>
                         <th>Order #</th>
@@ -170,13 +183,13 @@
                     {% for row in recent_orders_data %}
                         <tr>
                             <td>
-                                <a href="{% url 'vendor_order_detail' row.order.id %}" class="fw-bold text-decoration-none">
+                                <a href="{% url 'vendor_order_detail' row.order.id %}" class="fw-bold font-monospace text-decoration-none">
                                     {{ row.order.order_number }}
                                 </a>
                             </td>
-                            <td class="text-secondary small">{{ row.order.created_at|date:"d M Y, h:i A" }}</td>
+                            <td class="text-secondary">{{ row.order.created_at|date:"d M Y, h:i A" }}</td>
                             <td>
-                                <div class="fw-medium">{{ row.order.customer_name }}</div>
+                                <div class="fw-semibold text-dark">{{ row.order.customer_name }}</div>
                                 <div class="text-secondary small">{{ row.order.shipping_city }}</div>
                             </td>
                             <td>{{ row.item_count }} item{{ row.item_count|pluralize }}</td>
@@ -185,11 +198,11 @@
                                 {% if row.order.status == 'DELIVERED' %}
                                     <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill">Delivered</span>
                                 {% elif row.order.status == 'SHIPPED' %}
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 rounded-pill">Shipped</span>
+                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 rounded-pill">Shipped</span>
                                 {% elif row.order.status == 'PROCESSING' %}
                                     <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 rounded-pill">Processing</span>
                                 {% elif row.order.status == 'CONFIRMED' %}
-                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 rounded-pill">Confirmed</span>
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 rounded-pill">Confirmed</span>
                                 {% elif row.order.status == 'PENDING' %}
                                     <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1 rounded-pill">Pending</span>
                                 {% elif row.order.status == 'CANCELLED' %}
@@ -206,8 +219,8 @@
                         </tr>
                     {% empty %}
                         <tr>
-                            <td colspan="7" class="text-center py-4 text-secondary">
-                                <i class="fa-regular fa-folder-open d-block fs-3 mb-2"></i>
+                            <td colspan="7" class="text-center py-5 text-secondary">
+                                <i class="fa-regular fa-folder-open d-block fs-2 mb-2 opacity-50"></i>
                                 No customer orders received yet.
                             </td>
                         </tr>

@@ -1,17 +1,9 @@
-/* Nainjyoti Vendor - Store Settings Styles */
-.form-card {
-  border-radius: 10px;
-}
-
-.alert-note {
-  padding: 12px 14px;
-  background: #f0f3e8;
-  color: #53674c;
-  border-radius: 7px;
-  font-size: 12px;
-}
-
-.avatar {
-  background: #e1ead8;
-  color: #365c40;
+/* Assam Crafts Seller Studio - Settings Styles */
+body.vendor-panel .section-divider-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--v-ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }

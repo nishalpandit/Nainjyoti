@@ -10,12 +10,17 @@
 {% endblock %}
 
 {% block vendor_content %}
+    <div class="vendor-page-header">
+        <div>
+            <h1>Store Settings</h1>
+            <p>Manage your business profile, dispatch address, bank payout account, and REST API credentials.</p>
+        </div>
+    </div>
 
     <div class="row g-4">
-        <!-- Main Form -->
         <div class="col-lg-8">
-            <section class="card shadow-sm mb-4">
-                <div class="card-header bg-white py-3 border-bottom">
+            <section class="card">
+                <div class="card-header">
                     <h5 class="card-title mb-0"><i class="fa-solid fa-store me-2 text-primary"></i>Store Profile Information</h5>
                 </div>
                 <div class="card-body p-4">
@@ -23,66 +28,66 @@
                         {% csrf_token %}
                         <div class="row g-3">
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold" for="business_name">Store / Business Name <span class="text-danger">*</span></label>
+                                <label class="form-label" for="business_name">Store / Business Name <span class="text-danger">*</span></label>
                                 <input class="form-control" id="business_name" name="business_name" required value="{{ vendor.business_name|default:'' }}">
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold" for="owner_name">Authorized Store Owner Name <span class="text-danger">*</span></label>
+                                <label class="form-label" for="owner_name">Authorized Store Owner Name <span class="text-danger">*</span></label>
                                 <input class="form-control" id="owner_name" name="owner_name" required value="{{ vendor.owner_name|default:'' }}">
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold" for="phone">Phone Number</label>
+                                <label class="form-label" for="phone">Phone Number</label>
                                 <input class="form-control" id="phone" name="phone" value="{{ vendor.phone|default:'' }}">
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Seller Code</label>
+                                <label class="form-label">Seller Code</label>
                                 <input class="form-control font-monospace bg-light" readonly value="{{ vendor.vendor_code|default:'VND-ACTIVE' }}">
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label fw-semibold" for="address">Dispatch / Business Address</label>
+                                <label class="form-label" for="address">Dispatch / Business Address</label>
                                 <input class="form-control" id="address" name="address" value="{{ vendor.address|default:'' }}" placeholder="Street address or warehouse location">
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold" for="city">City</label>
+                                <label class="form-label" for="city">City</label>
                                 <input class="form-control" id="city" name="city" value="{{ vendor.city|default:'' }}">
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold" for="state">State</label>
+                                <label class="form-label" for="state">State</label>
                                 <input class="form-control" id="state" name="state" value="{{ vendor.state|default:'' }}">
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold" for="pincode">PIN Code</label>
+                                <label class="form-label" for="pincode">PIN Code</label>
                                 <input class="form-control font-monospace" id="pincode" name="pincode" value="{{ vendor.pincode|default:'' }}">
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label fw-semibold" for="store_description">Storefront Description</label>
+                                <label class="form-label" for="store_description">Storefront Description</label>
                                 <textarea class="form-control" id="store_description" name="store_description" rows="3" placeholder="Tell buyers about your craftsmanship, products, and brand heritage...">{{ vendor.store_description|default:'' }}</textarea>
                             </div>
 
                             <div class="col-12 mt-4 pt-3 border-top">
-                                <h6 class="fw-bold text-dark mb-3"><i class="fa-solid fa-building-columns me-2 text-primary"></i>Bank Disbursement Account (for Settlements)</h6>
+                                <h6 class="section-divider-title mb-2"><i class="fa-solid fa-building-columns text-primary"></i>Bank Disbursement Account</h6>
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold" for="bank_name">Bank Name <span class="text-danger">*</span></label>
+                                <label class="form-label" for="bank_name">Bank Name <span class="text-danger">*</span></label>
                                 <input class="form-control" id="bank_name" name="bank_name" required value="{{ vendor.bank_name|default:'' }}" placeholder="e.g. HDFC Bank">
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold" for="account_number">Bank Account Number <span class="text-danger">*</span></label>
+                                <label class="form-label" for="account_number">Bank Account Number <span class="text-danger">*</span></label>
                                 <input class="form-control font-monospace" id="account_number" name="account_number" required value="{{ vendor.account_number|default:'' }}">
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label fw-semibold" for="ifsc_code">IFSC Code <span class="text-danger">*</span></label>
+                                <label class="form-label" for="ifsc_code">IFSC Code <span class="text-danger">*</span></label>
                                 <input class="form-control font-monospace text-uppercase" id="ifsc_code" name="ifsc_code" required value="{{ vendor.ifsc_code|default:'' }}">
                             </div>
 
@@ -97,27 +102,25 @@
             </section>
         </div>
 
-        <!-- Sidebar: API Token & Compliance -->
         <div class="col-lg-4">
-            <!-- API Token Card -->
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-white py-3 border-bottom">
+            <div class="card mb-4">
+                <div class="card-header">
                     <h5 class="card-title mb-0"><i class="fa-solid fa-key me-2 text-primary"></i>REST API Access Token</h5>
                 </div>
                 <div class="card-body">
                     <p class="small text-secondary mb-3">
-                        Use this Bearer Token in your HTTP requests header (<code class="text-primary">Authorization: Bearer &lt;token&gt;</code>) to authenticate with all vendor endpoints.
+                        Pass this Bearer token in your request header (<code class="text-primary">Authorization: Bearer &lt;token&gt;</code>) for vendor API access.
                     </p>
 
                     <div class="mb-3">
-                        <label class="form-label small fw-bold">Active Bearer Token</label>
+                        <label class="form-label small">Active Bearer Token</label>
                         <div class="input-group">
                             <input class="form-control font-monospace small bg-light" id="tokenField" readonly value="{{ vendor.auth_token|default:'None' }}">
                             <button class="btn btn-outline-secondary" type="button" onclick="copyToken()" title="Copy to clipboard">
                                 <i class="fa-regular fa-copy" id="copyIcon"></i>
                             </button>
                         </div>
-                        <div id="copyNotice" class="text-success small mt-1 d-none"><i class="fa-solid fa-check me-1"></i>Token copied to clipboard!</div>
+                        <div id="copyNotice" class="text-success small mt-2 d-none fw-semibold"><i class="fa-solid fa-check me-1"></i>Token copied to clipboard!</div>
                     </div>
 
                     <form method="post" onsubmit="return confirm('Regenerating your token will immediately invalidate previous integrations. Continue?');">
@@ -130,23 +133,22 @@
                 </div>
             </div>
 
-            <!-- Tax & Compliance Dossier -->
-            <div class="card shadow-sm">
-                <div class="card-header bg-white py-3 border-bottom">
+            <div class="card">
+                <div class="card-header">
                     <h5 class="card-title mb-0"><i class="fa-solid fa-certificate me-2 text-success"></i>Compliance Dossier</h5>
                 </div>
                 <div class="card-body small">
-                    <div class="mb-2">
-                        <span class="text-secondary">GST Number:</span>
-                        <strong class="font-monospace text-dark d-block">{{ vendor.gst_number|default:"22AAAAA0000A1Z5 (Exempt)" }}</strong>
+                    <div class="mb-3">
+                        <span class="text-secondary d-block mb-1">GST Number</span>
+                        <strong class="font-monospace text-dark">{{ vendor.gst_number|default:"Exempt / Not Provided" }}</strong>
                     </div>
-                    <div class="mb-2">
-                        <span class="text-secondary">PAN Number:</span>
-                        <strong class="font-monospace text-dark d-block">{{ vendor.pan_number|default:"ABCDE1234F" }}</strong>
+                    <div class="mb-3">
+                        <span class="text-secondary d-block mb-1">PAN Number</span>
+                        <strong class="font-monospace text-dark">{{ vendor.pan_number|default:"Not Provided" }}</strong>
                     </div>
                     <div>
-                        <span class="text-secondary">Account Status:</span>
-                        <div><span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill"><i class="fa-solid fa-circle-check me-1"></i>Approved &amp; Active</span></div>
+                        <span class="text-secondary d-block mb-1">Account Status</span>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill"><i class="fa-solid fa-circle-check me-1"></i>Approved &amp; Active</span>
                     </div>
                 </div>
             </div>

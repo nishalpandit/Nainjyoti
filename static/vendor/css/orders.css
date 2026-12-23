@@ -1,53 +1,40 @@
-/* Nainjyoti Vendor - Orders Management Styles */
-.toolbar {
+/* Assam Crafts Seller Studio - Orders Management Styles */
+body.vendor-panel .toolbar {
   display: flex;
   gap: 10px;
   align-items: center;
 }
 
-.toolbar .form-control {
-  width: 230px;
+body.vendor-panel .timeline-track {
+  position: relative;
+  padding-left: 22px;
+  margin-left: 6px;
+  border-left: 2px solid var(--v-line);
 }
 
-.table {
-  --bs-table-bg: transparent;
-  margin: 0;
+body.vendor-panel .timeline-item {
+  position: relative;
+  padding-bottom: 18px;
 }
 
-.table thead th {
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.9px;
-  color: #818d83;
-  padding: 15px 18px;
-  font-weight: 650;
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
+body.vendor-panel .timeline-item:last-child {
+  padding-bottom: 0;
 }
 
-.table tbody td {
-  padding: 16px 18px;
-  font-size: 12px;
-  color: #45534a;
-  border-color: #f0f2f5;
-  vertical-align: middle;
+body.vendor-panel .timeline-dot {
+  position: absolute;
+  left: -29px;
+  top: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--v-brand);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 2px var(--v-brand-border);
 }
-
-.table tbody tr:hover {
-  background: #fafbf8;
-}
-
-.table-responsive {
-  border-radius: 0 0 13px 13px;
-}
-
-
 
 @media (max-width: 600px) {
-  .toolbar {
+  body.vendor-panel .toolbar {
     flex-wrap: wrap;
-  }
-  .toolbar .form-control {
-    width: 100%;
   }
 }
