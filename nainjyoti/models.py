@@ -2709,7 +2709,9 @@ class OrderRequest(models.Model):
 
 
 
-    def to_dict(self):
+    def to_dict(self, request=None):
+        evidence_photos = [photo.to_dict(request=request) for photo in self.images.all()]
+        image_urls = [photo['image_url'] for photo in evidence_photos if photo.get('image_url')]
 
         return {
 
@@ -2735,6 +2737,10 @@ class OrderRequest(models.Model):
 
             'details': self.details,
 
+            'images': image_urls,
+
+            'evidence_photos': evidence_photos,
+
             'status': self.status,
 
             'status_display': self.get_status_display(),
@@ -2745,6 +2751,39 @@ class OrderRequest(models.Model):
 
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
 
+        }
+
+
+class OrderRequestImage(models.Model):
+    """Proof/evidence photo uploaded by a customer with a return or cancellation request."""
+
+    order_request = models.ForeignKey(OrderRequest, on_delete=models.CASCADE, related_name='images')
+    image = models.ImageField(upload_to='order_requests/photos/')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+        verbose_name = 'Order Request Photo'
+        verbose_name_plural = 'Order Request Photos'
+
+    def __str__(self):
+        return f"Photo #{self.id} for {self.order_request.request_number}"
+
+    @property
+    def image_url(self):
+        try:
+            return self.image.url if self.image else ''
+        except Exception:
+            return ''
+
+    def to_dict(self, request=None):
+        url = self.image_url
+        if url and request is not None and not url.startswith(('http://', 'https://')):
+            url = request.build_absolute_uri(url)
+        return {
+            'id': self.id,
+            'image_url': url,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
         }
 
 

@@ -1,27 +1,225 @@
 {% extends "admin/base.html" %}
+{% load static %}
+
 {% block title %}Assam Crafts Admin | Returns &amp; Cancellations{% endblock %}
 {% block breadcrumb %}Returns &amp; Cancellations{% endblock %}
+
+{% block page_css %}
+  <link href="{% static 'admin/css/returns.css' %}" rel="stylesheet">
+{% endblock %}
+
 {% block admin_content %}
-{% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}{% endif %}
-<div class="mb-3"><h4 class="mb-1">Cancellation and return requests</h4><div class="text-muted small">Review customer requests, record a decision and send the result to the customer.</div></div>
-<section class="card border-0 shadow-sm">
-  <div class="card-header bg-white p-3">
-    <form class="row g-2" method="get">
-      <div class="col-md-5"><input class="form-control" name="q" value="{{ search_query }}" placeholder="Request, order, customer or reason"></div>
-      <div class="col-md-3"><select class="form-select" name="type"><option value="ALL">All request types</option><option value="CANCEL" {% if type_filter == 'CANCEL' %}selected{% endif %}>Cancellation</option><option value="RETURN" {% if type_filter == 'RETURN' %}selected{% endif %}>Return</option></select></div>
-      <div class="col-md-3"><select class="form-select" name="status"><option value="ALL">All statuses</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-      <div class="col-md-1"><button class="btn btn-dark w-100"><i class="fa-solid fa-filter"></i></button></div>
-    </form>
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-3 shadow-sm" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="returns-page-head">
+    <div>
+      <h1>Returns &amp; Cancellations</h1>
+      <p>Review customer requests, inspect uploaded proof photos, record decisions, and notify customers.</p>
+    </div>
   </div>
-  <div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Request</th><th>Order / Customer</th><th>Reason</th><th>Status</th><th style="min-width:330px">Admin decision</th></tr></thead><tbody>
-  {% for item in order_requests %}<tr>
-    <td><strong>{{ item.request_number }}</strong><br><span class="badge {% if item.request_type == 'RETURN' %}text-bg-info{% else %}text-bg-warning{% endif %}">{{ item.get_request_type_display }}</span><br><small class="text-muted">{{ item.created_at|date:'d M Y, H:i' }}</small></td>
-    <td><strong>{{ item.order.order_number }}</strong><br>{{ item.customer.full_name }}{% if item.order_item %}<br><small class="text-muted">{{ item.order_item.product_name }}{% if item.order_item.variant_title %} · {{ item.order_item.variant_title }}{% endif %}</small>{% endif %}</td>
-    <td>{{ item.reason }}{% if item.details %}<br><small class="text-muted">{{ item.details }}</small>{% endif %}</td>
-    <td><span class="badge {% if item.status == 'APPROVED' or item.status == 'COMPLETED' %}text-bg-success{% elif item.status == 'REJECTED' %}text-bg-danger{% else %}text-bg-warning{% endif %}">{{ item.get_status_display }}</span></td>
-    <td><form method="post" action="{% url 'admin_order_request_update' item.id %}" class="d-flex gap-2">{% csrf_token %}<select class="form-select form-select-sm" name="status">{% for value,label in status_choices %}<option value="{{ value }}" {% if item.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><input class="form-control form-control-sm" name="admin_notes" value="{{ item.admin_notes }}" placeholder="Decision notes"><button class="btn btn-sm btn-dark">Save</button></form></td>
-  </tr>{% empty %}<tr><td colspan="5" class="text-center text-muted py-5">No customer requests found.</td></tr>{% endfor %}
-  </tbody></table></div>
-  <div class="card-footer bg-white">{% include "admin/pagination.html" %}</div>
-</section>
+
+  <section class="returns-shell">
+    <div class="returns-toolbar">
+      <form class="row g-2 align-items-center" method="get">
+        <div class="col-md-5">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+            <input class="form-control border-start-0" name="q" value="{{ search_query }}" placeholder="Search request #, order #, customer, or reason">
+          </div>
+        </div>
+        <div class="col-md-3">
+          <select class="form-select form-select-sm" name="type">
+            <option value="ALL">All request types</option>
+            <option value="CANCEL" {% if type_filter == 'CANCEL' %}selected{% endif %}>Cancellation</option>
+            <option value="RETURN" {% if type_filter == 'RETURN' %}selected{% endif %}>Return</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <select class="form-select form-select-sm" name="status">
+            <option value="ALL">All statuses</option>
+            {% for value, label in status_choices %}
+              <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-1">
+          <button class="btn btn-sm btn-dark w-100" type="submit" title="Apply filters"><i class="fa-solid fa-filter"></i></button>
+        </div>
+      </form>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table returns-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Request</th>
+            <th>Order / Customer</th>
+            <th>Reason &amp; Details</th>
+            <th>Proof Photos</th>
+            <th>Status</th>
+            <th style="min-width:340px">Admin Decision</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in order_requests %}
+          {% with photos=item.images.all %}
+          <tr>
+            <td>
+              <strong class="font-monospace text-dark">{{ item.request_number }}</strong><br>
+              <span class="badge rounded-pill {% if item.request_type == 'RETURN' %}bg-info-subtle text-info-emphasis border border-info-subtle{% else %}bg-warning-subtle text-warning-emphasis border border-warning-subtle{% endif %} mt-1">
+                {{ item.get_request_type_display }}
+              </span><br>
+              <small class="text-muted">{{ item.created_at|date:'d M Y, h:i A' }}</small>
+            </td>
+            <td>
+              <a href="{% url 'admin_orders' %}?q={{ item.order.order_number|urlencode }}" class="fw-bold font-monospace text-decoration-none" style="color:#8b1e2d;">
+                {{ item.order.order_number }}
+              </a><br>
+              <span class="fw-medium text-dark">{{ item.customer.full_name }}</span>
+              {% if item.order_item %}
+                <br><small class="text-muted">{{ item.order_item.product_name }}{% if item.order_item.variant_title %} &middot; {{ item.order_item.variant_title }}{% endif %}</small>
+              {% endif %}
+            </td>
+            <td style="max-width:260px;">
+              <div class="fw-medium text-dark">{{ item.reason }}</div>
+              {% if item.details %}
+                <small class="text-muted d-block mt-1">{{ item.details }}</small>
+              {% endif %}
+            </td>
+            <td>
+              {% if photos %}
+                <div class="proof-thumb-grid">
+                  {% for photo in photos %}
+                    {% if forloop.counter <= 3 %}
+                      <button
+                        type="button"
+                        class="proof-thumb-btn"
+                        title="View photo {{ forloop.counter }}"
+                        data-request="{{ item.request_number }}"
+                        data-index="{{ forloop.counter0 }}"
+                        data-urls="{% for p in photos %}{{ p.image_url }}{% if not forloop.last %}|{% endif %}{% endfor %}"
+                        onclick="openProofLightbox(this)"
+                      >
+                        <img src="{{ photo.image_url }}" alt="Return proof photo {{ forloop.counter }}">
+                      </button>
+                    {% endif %}
+                  {% endfor %}
+                  {% if photos|length > 3 %}
+                    <button
+                      type="button"
+                      class="proof-more-chip"
+                      data-request="{{ item.request_number }}"
+                      data-index="3"
+                      data-urls="{% for p in photos %}{{ p.image_url }}{% if not forloop.last %}|{% endif %}{% endfor %}"
+                      onclick="openProofLightbox(this)"
+                    >
+                      +{{ photos|length|add:"-3" }}
+                    </button>
+                  {% endif %}
+                </div>
+                <small class="text-muted d-block mt-1">{{ photos|length }} photo{{ photos|length|pluralize }}</small>
+              {% else %}
+                <span class="text-muted small">No photos</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge rounded-pill px-2 py-1 {% if item.status == 'APPROVED' or item.status == 'COMPLETED' %}bg-success-subtle text-success border border-success-subtle{% elif item.status == 'REJECTED' %}bg-danger-subtle text-danger border border-danger-subtle{% else %}bg-warning-subtle text-warning-emphasis border border-warning-subtle{% endif %}">
+                {{ item.get_status_display }}
+              </span>
+            </td>
+            <td>
+              <form method="post" action="{% url 'admin_order_request_update' item.id %}" class="d-flex gap-2">
+                {% csrf_token %}
+                <select class="form-select form-select-sm" name="status" style="max-width:145px;">
+                  {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if item.status == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <input class="form-control form-control-sm" name="admin_notes" value="{{ item.admin_notes }}" placeholder="Decision notes">
+                <button class="btn btn-sm btn-primary text-nowrap" type="submit">Save</button>
+              </form>
+            </td>
+          </tr>
+          {% endwith %}
+          {% empty %}
+          <tr>
+            <td colspan="6" class="text-center text-muted py-5">
+              <i class="fa-solid fa-rotate-left fa-2x mb-2 d-block opacity-50"></i>
+              No cancellation or return requests found.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% include "admin/pagination.html" %}
+  </section>
+
+  <!-- Proof Photo Lightbox Modal -->
+  <div class="modal fade" id="proofLightboxModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content" style="border-radius:14px;border:0;overflow:hidden;">
+        <div class="modal-header py-3 px-4">
+          <h5 class="modal-title fs-6 fw-bold mb-0" id="lightboxTitle">Return Proof Photos</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-3">
+          <div class="lightbox-img-wrap">
+            <img id="lightboxMainImg" src="" alt="Proof photo preview">
+          </div>
+          <div class="lightbox-strip" id="lightboxStrip"></div>
+        </div>
+        <div class="modal-footer py-2 px-4 bg-light">
+          <a id="lightboxOpenRaw" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">
+            <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>Open Full Size
+          </a>
+          <button type="button" class="btn btn-sm btn-dark" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block page_js %}
+<script>
+  const proofModal = new bootstrap.Modal(document.getElementById('proofLightboxModal'));
+
+  function setLightboxImage(url, stripEl, idx) {
+    document.getElementById('lightboxMainImg').src = url;
+    document.getElementById('lightboxOpenRaw').href = url;
+    Array.from(stripEl.querySelectorAll('img')).forEach((el, i) => {
+      el.classList.toggle('active', i === idx);
+    });
+  }
+
+  function openProofLightbox(btn) {
+    const reqNum = btn.dataset.request || '';
+    const urls = (btn.dataset.urls || '').split('|').filter(Boolean);
+    const startIdx = parseInt(btn.dataset.index || '0', 10) || 0;
+    if (!urls.length) return;
+
+    document.getElementById('lightboxTitle').textContent = `Proof Photos — ${reqNum} (${urls.length})`;
+    const strip = document.getElementById('lightboxStrip');
+    strip.innerHTML = '';
+
+    urls.forEach((url, i) => {
+      const thumb = document.createElement('img');
+      thumb.src = url;
+      thumb.alt = `Photo ${i + 1}`;
+      thumb.onclick = () => setLightboxImage(url, strip, i);
+      strip.appendChild(thumb);
+    });
+
+    setLightboxImage(urls[startIdx] || urls[0], strip, Math.min(startIdx, urls.length - 1));
+    proofModal.show();
+  }
+</script>
 {% endblock %}

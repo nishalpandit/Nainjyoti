@@ -1787,20 +1787,19 @@ method: POST
 
 headers:
 Authorization: Bearer <customer_token>
-Content-Type: application/json
+Content-Type: multipart/form-data (when uploading proof photos) or application/json
 
 params:
-{
-  "request_type": "RETURN",
-  "order_item_id": 59,
-  "reason": "Item arrived damaged",
-  "details": "The package was damaged on arrival."
-}
+request_type: RETURN (required: CANCEL, RETURN)
+order_item_id: 59 (optional)
+reason: Item arrived damaged (required, max 255 chars)
+details: The package was damaged on arrival. (optional)
+images: <file> (optional, up to 5 image files; JPG/PNG/WEBP/HEIC, max 5 MB each; also accepts images[], photos, photos[], image, photo)
 
 response:
 {
   "success": true,
-  "message": "Return request submitted successfully.",
+  "message": "Return request submitted successfully. It is currently awaiting confirmation from admin/vendor.",
   "request": {
     "id": 2,
     "request_number": "REQ-20261023-9919FC49",
@@ -1808,6 +1807,17 @@ response:
     "order_id": 47,
     "order_item_id": 59,
     "reason": "Item arrived damaged",
+    "details": "The package was damaged on arrival.",
+    "images": [
+      "http://192.168.1.52:8000/media/order_requests/photos/damage_1.jpg"
+    ],
+    "evidence_photos": [
+      {
+        "id": 1,
+        "image_url": "http://192.168.1.52:8000/media/order_requests/photos/damage_1.jpg",
+        "created_at": "2026-12-23T08:00:00+00:00"
+      }
+    ],
     "status": "PENDING"
   }
 }

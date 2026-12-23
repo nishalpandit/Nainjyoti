@@ -40,7 +40,7 @@ from django.conf import settings
 from .models import (
     UserProfile, UserAddress, OTPRecord, VendorProfile, Category, Banner, Product, ProductVariant, ProductVariantImage, CartItem, WishlistItem,
 
-    ProductReview, StockLog, Order, PaymentTransaction, OrderItem, OrderRequest, Notification,
+    ProductReview, StockLog, Order, PaymentTransaction, OrderItem, OrderRequest, OrderRequestImage, Notification,
 
     OrderStatusHistory, VendorEarning, VendorPayout, CommissionSetting,
 
@@ -5848,6 +5848,33 @@ def api_user_order_request_create(request, order_id):
             'message': 'A return can only be requested after delivery.',
         }, status=400)
 
+    # Collect optional proof photos (multipart/form-data)
+    uploaded_photos = []
+    for field_name in ('images', 'images[]', 'photos', 'photos[]', 'image', 'photo'):
+        uploaded_photos.extend(request.FILES.getlist(field_name))
+
+    if len(uploaded_photos) > 5:
+        return JsonResponse({
+            'success': False,
+            'message': 'You can upload up to 5 proof photos per request.',
+        }, status=400)
+
+    allowed_exts = ('.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif')
+    max_file_bytes = 5 * 1024 * 1024
+    for uploaded in uploaded_photos:
+        fname = (getattr(uploaded, 'name', '') or '').lower()
+        ctype = (getattr(uploaded, 'content_type', '') or '').lower()
+        if not (any(fname.endswith(ext) for ext in allowed_exts) or ctype.startswith('image/')):
+            return JsonResponse({
+                'success': False,
+                'message': f"Unsupported file format for '{uploaded.name}'. Please upload JPG, PNG, WEBP, or HEIC images.",
+            }, status=400)
+        if getattr(uploaded, 'size', 0) > max_file_bytes:
+            return JsonResponse({
+                'success': False,
+                'message': f"Image '{uploaded.name}' exceeds the 5 MB limit.",
+            }, status=400)
+
     order_request = OrderRequest.objects.create(
         customer=profile,
         order=order,
@@ -5856,6 +5883,8 @@ def api_user_order_request_create(request, order_id):
         reason=reason,
         details=details,
     )
+    for uploaded in uploaded_photos:
+        OrderRequestImage.objects.create(order_request=order_request, image=uploaded)
 
     old_order_status = order.status
     new_status = 'CANCEL_REQUESTED' if request_type == 'CANCEL' else 'RETURN_REQUESTED'
@@ -5906,7 +5935,7 @@ def api_user_order_request_create(request, order_id):
         'cancellation_requested': (request_type == 'CANCEL'),
         'return_requested': (request_type == 'RETURN'),
         'order_status': order.status,
-        'request': order_request.to_dict(),
+        'request': order_request.to_dict(request=request),
         'order': order.to_dict(),
     }, status=201)
 
@@ -5930,7 +5959,7 @@ def api_user_order_request_list(request):
 
 
 
-    requests_query = OrderRequest.objects.filter(customer=profile).select_related('order', 'order_item')
+    requests_query = OrderRequest.objects.filter(customer=profile).select_related('order', 'order_item').prefetch_related('images')
 
     request_type = str(request.GET.get('request_type', '')).strip().upper()
 
@@ -5954,7 +5983,7 @@ def api_user_order_request_list(request):
 
         requests_query = requests_query.filter(status=status_filter)
 
-    request_list = [order_request.to_dict() for order_request in requests_query]
+    request_list = [order_request.to_dict(request=request) for order_request in requests_query]
 
     return JsonResponse({
 

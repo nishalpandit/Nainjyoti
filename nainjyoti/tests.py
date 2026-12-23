@@ -1571,3 +1571,96 @@ class AdminDashboardCRUDTests(TestCase):
         self.assertEqual(payout.status, 'COMPLETED')
         self.assertEqual(payout.utr_number, 'SBI261223001')
         self.assertIsNotNone(payout.processed_at)
+
+    def test_return_request_photo_upload_and_admin_display(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        cust_user = User.objects.create_user(
+            username='return_tester',
+            email='return.tester@example.com',
+            password='Test@1234',
+        )
+        customer = UserProfile.objects.create(
+            user=cust_user,
+            first_name='Return',
+            last_name='Tester',
+            phone='9800001122',
+            email='return.tester@example.com',
+        )
+        token = customer.generate_new_token()
+
+        order = Order.objects.create(
+            customer=customer,
+            customer_name=customer.full_name,
+            customer_phone=customer.phone,
+            customer_email=customer.email,
+            shipping_address='Guwahati Main Road',
+            shipping_city='Guwahati',
+            shipping_state='Assam',
+            shipping_pincode='781001',
+            total_amount=Decimal('1200.00'),
+            payment_method='ONLINE',
+            payment_status='PAID',
+            status='DELIVERED',
+        )
+        item = OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            vendor=self.vendor,
+            product_name=self.product.name,
+            product_sku=self.product.sku,
+            quantity=1,
+            price=Decimal('1200.00'),
+            total_price=Decimal('1200.00'),
+            status='DELIVERED',
+        )
+
+        # 1x1 valid PNG bytes
+        png_bytes = (
+            b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01'
+            b'\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\rIDATx\x9cc`\x00\x00\x00'
+            b'\x02\x00\x01H\xaf\xa4q\x00\x00\x00\x00IEND\xaeB`\x82'
+        )
+        photo1 = SimpleUploadedFile('damage_front.png', png_bytes, content_type='image/png')
+        photo2 = SimpleUploadedFile('damage_side.png', png_bytes, content_type='image/png')
+
+        resp = self.client.post(
+            reverse('api_user_order_request_create', args=[order.id]),
+            {
+                'request_type': 'RETURN',
+                'order_item_id': item.id,
+                'reason': 'Item arrived damaged',
+                'details': 'Cracked corner upon opening.',
+                'images': [photo1, photo2],
+            },
+            HTTP_AUTHORIZATION=f'Bearer {token}',
+        )
+        self.assertEqual(resp.status_code, 201)
+        data = resp.json()
+        self.assertTrue(data['success'])
+        self.assertEqual(len(data['request']['images']), 2)
+        self.assertEqual(len(data['request']['evidence_photos']), 2)
+        self.assertIn('/media/order_requests/photos/', data['request']['images'][0])
+
+        # List API also includes photos
+        list_resp = self.client.get(
+            reverse('api_user_order_request_list'),
+            HTTP_AUTHORIZATION=f'Bearer {token}',
+        )
+        self.assertEqual(list_resp.status_code, 200)
+        self.assertEqual(len(list_resp.json()['requests'][0]['images']), 2)
+
+        # Admin returns page renders proof thumbnails & lightbox trigger
+        self.client.force_login(self.admin_user)
+        returns_page = self.client.get(reverse('admin_order_requests'))
+        self.assertEqual(returns_page.status_code, 200)
+        html = returns_page.content.decode('utf-8')
+        self.assertIn('proof-thumb-btn', html)
+        self.assertIn('/media/order_requests/photos/', html)
+        self.assertIn('2 photos', html)
+
+        # Admin order dossier JSON also includes return proof photos
+        dossier_resp = self.client.get(reverse('admin_order_detail_json', args=[order.id]))
+        self.assertEqual(dossier_resp.status_code, 200)
+        dossier_reqs = dossier_resp.json()['order']['requests']
+        self.assertEqual(len(dossier_reqs[0]['images']), 2)

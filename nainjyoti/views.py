@@ -2079,7 +2079,7 @@ def admin_order_detail_json(request, order_id):
     """Return full order dossier (customer, address, items, commission, payment, Shadowfax, timeline)."""
     order = get_object_or_404(
         Order.objects.select_related('customer', 'payment_transaction')
-        .prefetch_related('items__vendor', 'items__product', 'items__variant', 'shadowfax_shipments__vendor', 'status_history__vendor', 'customer_requests'),
+        .prefetch_related('items__vendor', 'items__product', 'items__variant', 'shadowfax_shipments__vendor', 'status_history__vendor', 'customer_requests__images'),
         id=order_id,
     )
     items_data = []
@@ -2181,6 +2181,8 @@ def admin_order_detail_json(request, order_id):
             'request_type': r.get_request_type_display(),
             'status': r.get_status_display(),
             'reason': r.reason,
+            'details': r.details or '',
+            'images': [img.image_url for img in r.images.all() if img.image_url],
             'created_at': r.created_at.strftime('%d %b %Y, %I:%M %p') if r.created_at else '',
         })
 
@@ -2691,7 +2693,7 @@ def admin_order_requests(request):
     search_query = request.GET.get('q', '').strip()
     status_filter = request.GET.get('status', 'ALL').upper()
     request_type = request.GET.get('type', 'ALL').upper()
-    requests_qs = OrderRequest.objects.select_related('customer', 'order', 'order_item')
+    requests_qs = OrderRequest.objects.select_related('customer', 'order', 'order_item').prefetch_related('images')
     if search_query:
         requests_qs = requests_qs.filter(
             Q(request_number__icontains=search_query)

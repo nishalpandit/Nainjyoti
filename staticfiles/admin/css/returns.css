@@ -1,120 +1,160 @@
-/* Nainjyoti Admin - Returns & Refunds Styles */
-.filters {
+/* Assam Crafts Admin - Returns & Cancellations Styles */
+.returns-page-head {
   display: flex;
-  gap: 8px;
-  align-items: center;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
-.filters .form-control {
-  width: 210px;
+.returns-page-head h1 {
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #0f172a;
 }
 
-.filters .form-select {
-  width: 140px;
+.returns-page-head p {
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
 }
 
-.record-count {
-  font-size: 9px;
-  color: #87928a;
-  white-space: nowrap;
+.returns-shell {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.025);
 }
 
-.table {
+.returns-toolbar {
+  padding: 16px 20px;
+  border-bottom: 1px solid #f1f5f9;
+  background: #ffffff;
+}
+
+.returns-table {
   margin: 0;
   --bs-table-bg: transparent;
 }
 
-.table thead th {
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.7px;
-  color: #88948b;
-  border-bottom: 1px solid #edf0eb;
-  padding: 12px 16px;
-  white-space: nowrap;
-}
-
-.table tbody td {
+.returns-table thead th {
   font-size: 11px;
-  color: #48564d;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  color: #475569;
+  background: #f8fafc;
+  border-bottom: 1px solid #e5e7eb;
   padding: 13px 16px;
+  white-space: nowrap;
+}
+
+.returns-table tbody td {
+  font-size: 13px;
+  color: #334155;
+  padding: 14px 16px;
+  border-bottom: 1px solid #f1f5f9;
   vertical-align: middle;
-  border-color: #f0f2ee;
-  white-space: nowrap;
 }
 
-.table tbody tr:hover {
-  background: #fafbf8;
+.returns-table tbody tr:last-child td {
+  border-bottom: 0;
 }
 
-.row-action {
-  font-size: 10px;
+.returns-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.proof-thumb-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.proof-thumb-btn {
+  padding: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  width: 44px;
+  height: 44px;
+  background: #f8fafc;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.proof-thumb-btn:hover {
+  transform: scale(1.06);
+  border-color: #8b1e2d;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+}
+
+.proof-thumb-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.proof-more-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 44px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 11px;
   font-weight: 700;
-  color: #53745a;
-  text-decoration: none;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
 }
 
-.row-action:hover {
-  text-decoration: underline;
+.lightbox-img-wrap {
+  background: #0f172a;
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
 }
 
-.pill {
-  display: inline-block;
-  padding: 4px 8px;
-  border-radius: 20px;
-  font-size: 9px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.pill.green {
-  background: #eaf3e8;
-  color: #4f7954;
-}
-
-.pill.amber {
-  background: #fbf2df;
-  color: #997021;
-}
-
-.pill.blue {
-  background: #eaf1f5;
-  color: #507286;
-}
-
-.pill.rose {
-  background: #f7eae6;
-  color: #a25e4e;
-}
-
-.notice {
-  background: #f1f4ec;
-  color: #596c55;
-  font-size: 10px;
-  padding: 11px 13px;
+.lightbox-img-wrap img {
+  max-width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
   border-radius: 6px;
 }
 
-.notice i {
-  margin-right: 7px;
+.lightbox-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  justify-content: center;
 }
 
-
-
-@media (max-width: 1000px) {
-  .filters {
-    flex-wrap: wrap;
-  }
+.lightbox-strip img {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  opacity: 0.7;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
 }
 
-@media (max-width: 700px) {
-  .filters {
-    width: 100%;
-  }
-  .filters .form-control {
-    width: 100%;
-  }
-  .record-count {
-    display: none;
-  }
+.lightbox-strip img.active,
+.lightbox-strip img:hover {
+  opacity: 1;
+  border-color: #8b1e2d;
 }
